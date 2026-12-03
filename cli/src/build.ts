@@ -156,7 +156,14 @@ function present(p: string): boolean {
 
 /** Refuses to replace an index.html or assets/ that a previous design-view build did not create. */
 function guardOwnership(outDir: string, targets: string[]): void {
-  if (present(join(outDir, BUILD_MARKER))) return;
+  const markerPath = join(outDir, BUILD_MARKER);
+  const marker = lstatSync(markerPath, { throwIfNoEntry: false });
+  if (marker !== undefined) {
+    if (!marker.isFile()) {
+      throw new BuildError(`refusing to use ${markerPath}: not a regular file (remove it or choose another --out)`);
+    }
+    return;
+  }
   const foreign = targets.find(present);
   if (foreign !== undefined) {
     throw new BuildError(`refusing to overwrite ${foreign} not created by design-view (remove it or choose another --out)`);
@@ -212,6 +219,9 @@ export function buildDesign(
     mkdirSync(dirname(dest), { recursive: true });
     copyFileSync(a.absPath, dest);
   }
-  writeFileSync(join(outDir, BUILD_MARKER), MARKER_TEXT);
+  // Remove first and create exclusively so a link planted since the guard is never followed.
+  const markerPath = join(outDir, BUILD_MARKER);
+  rmSync(markerPath, { force: true });
+  writeFileSync(markerPath, MARKER_TEXT, { flag: 'wx' });
   return { diagnostics: [], payload };
 }

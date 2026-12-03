@@ -175,6 +175,29 @@ test('user assets/ without marker throws BuildError and is kept', () => {
   expect(readdirSync(out)).toEqual(['assets']);
 });
 
+test('symlinked marker throws BuildError, target and user assets/ are kept', () => {
+  const { root, design, out } = sandbox('build-marker-symlink');
+  const target = join(root, 'outside.txt');
+  writeFileSync(target, 'precious');
+  mkdirSync(join(out, 'assets'), { recursive: true });
+  writeFileSync(join(out, 'assets/logo.svg'), '<svg/>');
+  symlinkSync(target, join(out, MARKER));
+  expect(() => buildDesign(design, { outDir: out })).toThrow(BuildError);
+  expect(readFileSync(target, 'utf8')).toBe('precious');
+  expect(readFileSync(join(out, 'assets/logo.svg'), 'utf8')).toBe('<svg/>');
+  expect(existsSync(join(out, 'index.html'))).toBe(false);
+});
+
+test('directory marker throws BuildError, writes no index.html, keeps assets/', () => {
+  const { design, out } = sandbox('build-marker-dir');
+  mkdirSync(join(out, MARKER), { recursive: true });
+  mkdirSync(join(out, 'assets'), { recursive: true });
+  writeFileSync(join(out, 'assets/logo.svg'), '<svg/>');
+  expect(() => buildDesign(design, { outDir: out })).toThrow(BuildError);
+  expect(existsSync(join(out, 'index.html'))).toBe(false);
+  expect(readFileSync(join(out, 'assets/logo.svg'), 'utf8')).toBe('<svg/>');
+});
+
 test('user index.html without marker throws BuildError and is kept', () => {
   const { design, out } = sandbox('build-marker-user-html');
   mkdirSync(out, { recursive: true });
