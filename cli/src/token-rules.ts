@@ -11,6 +11,7 @@ import {
   resolveTokens,
   type Combination,
   type FlatToken,
+  type Resolved,
   type TokenProblem,
 } from './tokens.js';
 import type { ValidationRule } from './validate.js';
@@ -113,6 +114,29 @@ export function isBrokenToken(src: ValidSource, c: Combination, t: FlatToken): b
   return typeProblems(data, t).length > 0 || aliasProblems(c, t).length > 0;
 }
 
+type BindingCheck =
+  | { kind: 'no-type' }
+  | { kind: 'missing' }
+  | { kind: 'skip' }
+  | { kind: 'type'; res: ResolvedOk }
+  | { kind: 'ok'; res: ResolvedOk };
+
+type ResolvedOk = Extract<Resolved, { ok: true }>;
+
+/**
+ * Classifies a binding in one combination. `no-type`: DTCG has no type for the key. `missing`: the
+ * reference's own target is missing. `skip`: the failure or a broken definition in the chain is
+ * reported elsewhere. `type`: the target's $type is not accepted at the position. `ok`: resolved.
+ * `token-binding` reports `no-type`, `missing` and `type`; `token-value` compares only `ok`.
+ */
+function checkBinding(src: ValidSource, c: Combination, b: Binding): BindingCheck {
+  if (b.allowed === null) return { kind: 'no-type' };
+  const res = resolveRef(c, b.ref);
+  if (!res.ok) return res.direct && res.reason === 'missing' ? { kind: 'missing' } : { kind: 'skip' };
+  if (res.chain.some((t) => isBrokenToken(src, c, t))) return { kind: 'skip' };
+  return b.allowed.includes(res.type) ? { kind: 'ok', res } : { kind: 'type', res };
+}
+
 /**
  * 8. Binding references: missing in some combination, target $type not accepted at the bound
  * position, or a key DTCG has no type for. Every combination is checked. A reference into a
@@ -123,7 +147,7 @@ export const tokenBindingRule: ValidationRule = (src) => {
   if (r.blocked) return [];
   const bindings = collectBindings(src);
   const out: Diagnostic[] = [];
-  const resolvable: Array<Binding & { allowed: TokenType[] }> = [];
+  const resolvable: Binding[] = [];
   for (const b of bindings) {
     if (b.allowed === null) {
       out.push({
@@ -132,25 +156,147 @@ export const tokenBindingRule: ValidationRule = (src) => {
         message: `${b.key} binding has no DTCG token type`,
         rule: 'token-binding',
       });
-    } else resolvable.push({ ...b, allowed: b.allowed });
+    } else resolvable.push(b);
   }
   const checked = byCombination(r.combinations, (c) => {
     const found: TokenProblem[] = [];
     for (const b of resolvable) {
-      const res = resolveRef(c, b.ref);
+      const check = checkBinding(src, c, b);
       let message: string | undefined;
-      if (!res.ok) {
-        if (res.direct && res.reason === 'missing') message = `token not found: ${b.ref}`;
-      } else if (res.chain.some((t) => isBrokenToken(src, c, t))) {
-        continue;
-      } else if (!b.allowed.includes(res.type)) {
-        message = `${b.ref} has $type ${res.type}; ${b.key} needs ${b.allowed.join(' or ')}`;
+      if (check.kind === 'missing') message = `token not found: ${b.ref}`;
+      else if (check.kind === 'type') {
+        message = `${b.ref} has $type ${check.res.type}; ${b.key} needs ${b.allowed!.join(' or ')}`;
       }
       if (message) found.push({ rule: 'token-binding', file: b.file, pointer: b.pointer, message });
     }
     return found;
   });
   for (const { file, pointer, message, rule } of checked) out.push({ file, pointer, message, rule });
+  return out;
+};
+
+const FONT_WEIGHTS: Record<string, number> = {
+  thin: 100, hairline: 100,
+  'extra-light': 200, 'ultra-light': 200,
+  light: 300,
+  normal: 400, regular: 400, book: 400,
+  medium: 500,
+  'semi-bold': 600, 'demi-bold': 600,
+  bold: 700,
+  'extra-bold': 800, 'ultra-bold': 800,
+  black: 900, heavy: 900,
+  'extra-black': 950, 'ultra-black': 950,
+};
+
+const NUMBER_TOLERANCE = 1e-6;
+const COLOR_TOLERANCE = 1 / 510;
+
+type Obj = Record<string, unknown>;
+
+function isObj(v: unknown): v is Obj {
+  return typeof v === 'object' && v !== null && !Array.isArray(v);
+}
+
+function near(a: unknown, b: unknown, tolerance: number): boolean {
+  return typeof a === 'number' && typeof b === 'number' && Math.abs(a - b) <= tolerance;
+}
+
+function weightNumber(v: unknown): number | undefined {
+  if (typeof v === 'number') return v;
+  return typeof v === 'string' ? FONT_WEIGHTS[v] : undefined;
+}
+
+/**
+ * Compares a token's resolved value with the value the design data carries. `uncomparable` holds
+ * the reason when the resolved value has no fixed reading (other color space, `none` component,
+ * `rem`).
+ */
+export function compareTokenValue(
+  type: TokenType,
+  resolved: unknown,
+  original: unknown,
+): { equal: boolean } | { uncomparable: string } {
+  switch (type) {
+    case 'color': {
+      if (!isObj(resolved)) return { uncomparable: 'color value is not an object' };
+      if (resolved.colorSpace !== 'srgb') return { uncomparable: `colorSpace ${String(resolved.colorSpace)}` };
+      const comps = resolved.components;
+      if (!Array.isArray(comps) || comps.length < 3) return { uncomparable: 'color has no components' };
+      if (comps.slice(0, 3).some((x) => x === 'none')) return { uncomparable: 'component none' };
+      if (resolved.alpha === 'none') return { uncomparable: 'component none' };
+      if (!isObj(original)) return { equal: false };
+      const alpha = resolved.alpha ?? 1;
+      return {
+        equal:
+          near(comps[0], original.r, COLOR_TOLERANCE) &&
+          near(comps[1], original.g, COLOR_TOLERANCE) &&
+          near(comps[2], original.b, COLOR_TOLERANCE) &&
+          near(alpha, original.a ?? 1, COLOR_TOLERANCE),
+      };
+    }
+    case 'dimension': {
+      if (!isObj(resolved)) return { uncomparable: 'dimension value is not an object' };
+      if (resolved.unit !== 'px') return { uncomparable: `unit ${String(resolved.unit)}` };
+      return { equal: near(resolved.value, original, NUMBER_TOLERANCE) };
+    }
+    case 'number':
+      return { equal: near(resolved, original, NUMBER_TOLERANCE) };
+    case 'fontFamily': {
+      const first = Array.isArray(resolved) ? resolved[0] : resolved;
+      return { equal: typeof first === 'string' && first === original };
+    }
+    case 'fontWeight': {
+      const w = weightNumber(resolved);
+      if (w === undefined) return { uncomparable: `fontWeight ${String(resolved)}` };
+      const o = weightNumber(original);
+      return { equal: o !== undefined && near(w, o, NUMBER_TOLERANCE) };
+    }
+    default:
+      return { uncomparable: `$type ${type}` };
+  }
+}
+
+/** Short human rendering: `375px`, `srgb(0 0.5 1 / 1)`, `600`. */
+function show(type: TokenType | undefined, v: unknown): string {
+  if (type === 'dimension' && isObj(v)) return `${String(v.value)}${String(v.unit)}`;
+  if (isObj(v) && Array.isArray(v.components)) {
+    return `${String(v.colorSpace)}(${v.components.join(' ')} / ${String(v.alpha ?? 1)})`;
+  }
+  if (isObj(v) && typeof v.r === 'number') return `srgb(${v.r} ${v.g} ${v.b} / ${String(v.a ?? 1)})`;
+  if (typeof v === 'string' || typeof v === 'number') return String(v);
+  return JSON.stringify(v);
+}
+
+/**
+ * 9. A bound field's original value matches the bound token resolved in the Resolver's default
+ * context. Bindings `token-binding` reports or skips in that context are not compared; a problem
+ * in another combination does not stop the comparison.
+ */
+export const tokenValueRule: ValidationRule = (src) => {
+  const r = resolveTokens(src);
+  if (r.blocked) return [];
+  const c = r.combinations[r.defaultIndex]!;
+  const ctx = c.label === '' ? '' : ` (default context ${c.label})`;
+  const out: Diagnostic[] = [];
+  for (const b of collectBindings(src)) {
+    const check = checkBinding(src, c, b);
+    if (check.kind !== 'ok') continue;
+    const at = { file: b.file, pointer: b.pointer, rule: 'token-value' as const };
+    if (!b.original.found) {
+      out.push({ ...at, message: `${b.key} is bound to ${b.ref} but has no original value` });
+      continue;
+    }
+    const { type, value } = check.res;
+    const cmp = compareTokenValue(type, value, b.original.value);
+    if ('uncomparable' in cmp) {
+      out.push({ ...at, message: `cannot compare ${b.key} with ${b.ref}: ${cmp.uncomparable}${ctx}` });
+    } else if (!cmp.equal) {
+      out.push({
+        ...at,
+        message: `value ${show(undefined, b.original.value)} does not match ${b.ref} = ${show(type, value)}${ctx}`,
+      });
+    }
+  }
   return out;
 };
 
@@ -162,5 +308,6 @@ export const tokenRules: ValidationRule[] = [
   tokenTypeRule,
   tokenAliasRule,
   tokenBindingRule,
+  tokenValueRule,
 ];
 

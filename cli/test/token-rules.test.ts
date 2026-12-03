@@ -2,7 +2,14 @@ import { readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, test } from 'vitest';
 import type { ValidSource } from '../src/model.js';
-import { resolverRule, tokenAliasRule, tokenBindingRule, tokenUnsupportedRule } from '../src/token-rules.js';
+import {
+  compareTokenValue,
+  resolverRule,
+  tokenAliasRule,
+  tokenBindingRule,
+  tokenUnsupportedRule,
+  tokenValueRule,
+} from '../src/token-rules.js';
 import { validateDesign } from '../src/validate.js';
 import { copyFixture, fixturePath, writeJson } from './helpers.js';
 
@@ -421,5 +428,163 @@ describe('token-binding', () => {
       d.sets.base.sources.push({ extra: { $type: 'number', $value: 1 } });
     });
     expect(validateDesign(dir, { rules: [tokenBindingRule] }).diagnostics).toEqual([]);
+  });
+});
+
+describe('compareTokenValue', () => {
+  const blue = { colorSpace: 'srgb', components: [0, 0.4, 1] };
+  test('color within 1/510 per channel, alpha defaults to 1', () => {
+    expect(compareTokenValue('color', blue, { r: 0, g: 0.401, b: 1, a: 1 })).toEqual({ equal: true });
+    expect(compareTokenValue('color', blue, { r: 0, g: 0.401, b: 1 })).toEqual({ equal: true });
+    expect(compareTokenValue('color', blue, { r: 0, g: 0.41, b: 1, a: 1 })).toEqual({ equal: false });
+    expect(compareTokenValue('color', blue, { r: 0, g: 0.4, b: 1, a: 0.5 })).toEqual({ equal: false });
+  });
+  test('color in another space or with a none component is uncomparable', () => {
+    expect(compareTokenValue('color', { colorSpace: 'display-p3', components: [0, 0, 0] }, {})).toEqual({
+      uncomparable: 'colorSpace display-p3',
+    });
+    expect(compareTokenValue('color', { colorSpace: 'srgb', components: [0, 'none', 0] }, {})).toEqual({
+      uncomparable: 'component none',
+    });
+  });
+  test('dimension compares px, not rem', () => {
+    expect(compareTokenValue('dimension', { value: 16, unit: 'px' }, 16)).toEqual({ equal: true });
+    expect(compareTokenValue('dimension', { value: 16, unit: 'px' }, 12)).toEqual({ equal: false });
+    expect(compareTokenValue('dimension', { value: 1, unit: 'rem' }, 16)).toEqual({ uncomparable: 'unit rem' });
+  });
+  test('number uses 1e-6', () => {
+    expect(compareTokenValue('number', 0.5, 0.5 + 1e-7)).toEqual({ equal: true });
+    expect(compareTokenValue('number', 0.5, 0.5 + 1e-5)).toEqual({ equal: false });
+  });
+  test('fontFamily compares the first of an array', () => {
+    expect(compareTokenValue('fontFamily', ['Inter', 'sans-serif'], 'Inter')).toEqual({ equal: true });
+    expect(compareTokenValue('fontFamily', 'Inter', 'Roboto')).toEqual({ equal: false });
+  });
+  test('fontWeight names map to numbers', () => {
+    expect(compareTokenValue('fontWeight', 'semi-bold', 600)).toEqual({ equal: true });
+    expect(compareTokenValue('fontWeight', 'ultra-black', 950)).toEqual({ equal: true });
+    expect(compareTokenValue('fontWeight', 700, 600)).toEqual({ equal: false });
+  });
+});
+
+describe('token-value', () => {
+  const HOME = 'screens/home.json';
+  const P = '/boundVariables/';
+  const val = (dir: string) =>
+    validateDesign(dir)
+      .diagnostics.filter((x) => x.rule === 'token-value')
+      .map(({ file, pointer, message }) => ({ file, pointer, message }));
+
+  test('a node value that differs names both values and the default context', () => {
+    const dir = variant('val-width', HOME, (d) => {
+      d.absoluteBoundingBox.width = 400;
+    });
+    expect(val(dir)).toEqual([
+      {
+        file: HOME,
+        pointer: P + 'width',
+        message: 'value 400 does not match {size.screen} = 375px (default context theme=light)',
+      },
+    ]);
+  });
+
+  test('a color mismatch renders the components', () => {
+    const dir = variant('val-color', HOME, (d) => {
+      d.fills[0].color = { r: 1, g: 0, b: 0, a: 1 };
+    });
+    expect(val(dir)).toEqual([
+      {
+        file: HOME,
+        pointer: '/fills/0/boundVariables/color',
+        message: 'value srgb(1 0 0 / 1) does not match {color.surface} = srgb(0 0.5 1 / 1) (default context theme=light)',
+      },
+    ]);
+  });
+
+  test('a removed original value is reported as missing', () => {
+    const dir = variant('val-missing', HOME, (d) => {
+      delete d.children[0].opacity;
+    });
+    expect(val(dir)).toEqual([
+      {
+        file: HOME,
+        pointer: '/children/0/boundVariables/opacity',
+        message: 'opacity is bound to {opacity.muted} but has no original value',
+      },
+    ]);
+  });
+
+  test('a fontSize binding on a RECTANGLE has no original value', () => {
+    const dir = variant('val-rect-font', HOME, (d) => {
+      d.children[0].boundVariables.fontSize = '{font.size.body}';
+    });
+    expect(val(dir)).toEqual([
+      {
+        file: HOME,
+        pointer: '/children/0/boundVariables/fontSize',
+        message: 'fontSize is bound to {font.size.body} but has no original value',
+      },
+    ]);
+  });
+
+  test('a rem token is uncomparable', () => {
+    const dir = variant2(
+      variant('val-rem', HOME, (d) => {
+        d.boundVariables.itemSpacing = '{space.rem}';
+      }),
+      BASE,
+      (d) => {
+        d.space.rem = { $value: { value: 1, unit: 'rem' } };
+      },
+    );
+    expect(val(dir)).toEqual([
+      {
+        file: HOME,
+        pointer: P + 'itemSpacing',
+        message: 'cannot compare itemSpacing with {space.rem}: unit rem (default context theme=light)',
+      },
+    ]);
+  });
+
+  test('a binding token-binding reports gets no token-value', () => {
+    const dir = variant('val-wrongtype', HOME, (d) => {
+      d.boundVariables.width = '{color.brand}';
+    });
+    expect(val(dir)).toEqual([]);
+    expect(at(dir, 'token-binding')).toHaveLength(1);
+  });
+
+  test('a dark-only change is not compared', () => {
+    const dir = variant('val-dark', DARK, (d) => {
+      d.color.brand.$value.components = [1, 0, 0];
+    });
+    expect(val(dir)).toEqual([]);
+  });
+
+  test('a problem only in the dark combination does not stop the default comparison', () => {
+    const dir = variant2(
+      variant('val-darkgone', HOME, (d) => {
+        d.absoluteBoundingBox.width = 400;
+        d.boundVariables.itemSpacing = '{space.light-only}';
+      }),
+      LIGHT,
+      (d) => {
+        d.space = { $type: 'dimension', 'light-only': { $value: { value: 1, unit: 'px' } } };
+      },
+    );
+    expect(val(dir).map((x) => x.pointer)).toEqual([P + 'itemSpacing', P + 'width']);
+  });
+
+  test('blocked by token-unsupported', () => {
+    const dir = variant2(
+      variant('val-blocked', HOME, (d) => {
+        d.absoluteBoundingBox.width = 400;
+      }),
+      RES,
+      (d) => {
+        d.sets.base.sources.push({ extra: { $type: 'number', $value: 1 } });
+      },
+    );
+    expect(validateDesign(dir, { rules: [tokenValueRule] }).diagnostics).toEqual([]);
   });
 });
