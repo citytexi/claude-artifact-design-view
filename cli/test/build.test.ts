@@ -313,3 +313,15 @@ test('custom templatePath is used', () => {
   expect(html.startsWith('X<script')).toBe(true);
   expect(html.endsWith('</script>Y')).toBe(true);
 });
+
+test('tokens group named __proto__ survives into the payload', () => {
+  const { design, out } = sandbox('build-proto');
+  writeFileSync(
+    join(design, 'tokens/base.tokens.json'),
+    '{"__proto__":{"$type":"color","primary":{"$value":{"colorSpace":"srgb","components":[0,0.4,1]}}}}',
+  );
+  expect(buildDesign(design, { outDir: out }).diagnostics).toEqual([]);
+  const tokens = JSON.parse(scriptJson(readFileSync(join(out, 'index.html'), 'utf8'))).tokens['base.tokens.json'];
+  expect(Object.keys(tokens)).toEqual(['__proto__']);
+  expect(Object.getOwnPropertyDescriptor(tokens, '__proto__')?.value).toMatchObject({ $type: 'color' });
+});

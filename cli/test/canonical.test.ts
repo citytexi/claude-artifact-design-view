@@ -12,3 +12,14 @@ test('same value different key order gives same string', () => {
 test('sorts by code unit, not locale', () => {
   expect(canonicalJson({ a: 1, B: 2 })).toBe('{"B":2,"a":1}');
 });
+
+test('keeps a "__proto__" key as data', () => {
+  const s = canonicalJson(JSON.parse('{"__proto__":{"a":1},"b":2}'));
+  expect(s).toBe('{"__proto__":{"a":1},"b":2}');
+});
+
+test('nested "__proto__" key is kept and sorted', () => {
+  expect(canonicalJson(JSON.parse('{"x":{"z":1,"__proto__":{"b":2,"a":1}}}'))).toBe(
+    '{"x":{"__proto__":{"a":1,"b":2},"z":1}}',
+  );
+});
