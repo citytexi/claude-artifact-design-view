@@ -201,7 +201,7 @@ Figma REST `Interaction` 형태다: `{ trigger, actions[] }`.
 | 토큰 파일 | 토큰, 그룹, 그룹 `$type` 상속(같은 파일 안), `$description`, `$extensions`, `$deprecated`. 별칭은 `$value` 전체이거나 복합 값의 하위 필드·배열 항목이 중괄호 참조인 경우 | 토큰의 `$ref`, 값 안의 `{ "$ref": ... }`, 그룹 `$extends`, `$root` |
 | Resolver | `sets.<name>.sources[]`와 `modifiers.<name>.contexts.<ctx>[]`의 `{ "$ref": "<파일>" }` 또는 `{ "$ref": "#/sets/<name>" }`. `resolutionOrder[]`의 `{ "$ref": "#/sets/<name>" }` 또는 `{ "$ref": "#/modifiers/<name>" }` | 인라인 토큰 소스, `resolutionOrder`의 인라인 set·modifier, 위 형태가 아닌 `$ref`(URL, `tokens/` 밖 경로, `#/sets/x/...`처럼 더 깊은 포인터) |
 
-- 파일을 가리키는 `$ref`는 `tokens/` 안의 파일 이름(`<kebab-name>.tokens.json`)이어야 한다. 그 밖의 값은 `token-unsupported`다.
+- 파일을 가리키는 `$ref`는 `tokens/` 안의 파일 이름 하나다. `.tokens.json`으로 끝나고 그 앞에 이름이 있으며, 경로 구분자(`/`, `\`), `..`, `:`, `#`를 담지 않는다(예: `base.tokens.json`, `Base.tokens.json`). 로더가 읽는 토큰 파일 이름과 같은 범위다. 그 밖의 값은 `token-unsupported`, 형태는 맞는데 파일이 없으면 `resolver`다.
 - 범위는 필요할 때 하나씩 연다. 범위 밖 기능을 쓰는 데이터가 생기면 이 표와 `cli/src/tokens.ts`를 함께 고친다.
 
 ### 해석 방법
@@ -215,7 +215,7 @@ Figma REST `Interaction` 형태다: `{ trigger, actions[] }`.
 5. 조합마다 별칭을 따라간다. 별칭만 있고 `$type`이 없는 토큰은 대상의 `$type`을 쓴다.
 6. 기본 컨텍스트는 각 modifier의 `default`로 이루어진 조합이다.
 
-조합에 따라 결과가 다른 문제는 처음 실패한 조합을 메시지에 적고 한 번만 보고한다(예: `token not found: {color.accent} (theme=dark)`).
+한 위치(규칙·파일·포인터)는 조합이 몇 개든 진단 하나만 낸다. 메시지는 처음 실패한 조합(3의 순서)의 것이고, 그 조합을 뒤에 적는다(예: `token not found: {color.accent} (theme=dark)`). 검사한 모든 조합에서 같은 메시지로 실패했을 때만 조합을 적지 않는다. 조합마다 메시지가 다르면(한 조합에서는 대상이 없고 다른 조합에서는 `$type`이 다름) 처음 실패한 조합의 메시지만 남는다.
 
 ### 바인딩 위치의 허용 타입
 
@@ -231,7 +231,7 @@ Figma REST `Interaction` 형태다: `{ trigger, actions[] }`.
 
 ### 원래 값과 해석값 비교
 
-- 원래 값은 바인딩 위치에 따라 정해진다. 노드 `width`·`height`는 `absoluteBoundingBox`, 모서리별 반지름은 `rectangleCornerRadii`, 모서리별 선 두께는 `individualStrokeWeights`, 텍스트 키는 `style`(`lineHeight`는 `lineHeightPx`, `styleOverrideTable` 항목은 없으면 노드 `style`), Effect `offsetX`·`offsetY`는 `offset`이다. 나머지는 같은 이름의 필드다(`cli/src/token-rules.ts`).
+- 원래 값은 바인딩 위치에 따라 정해진다. 노드 `width`·`height`는 `absoluteBoundingBox`, 모서리별 반지름은 `rectangleCornerRadii`, 모서리별 선 두께는 `individualStrokeWeights`, 텍스트 키는 `style`(`lineHeight`는 `lineHeightPx`, `styleOverrideTable` 항목은 없으면 노드 `style`), Effect `offsetX`·`offsetY`는 `offset`이다. 나머지는 같은 이름의 필드다(`cli/src/bindings.ts` `collectBindings`).
 - 원래 값이 데이터에 없으면 오류다. Figma 기본값으로 채워 비교하지 않는다.
 - 비교는 기본 컨텍스트에서만 한다. 다른 컨텍스트의 문제는 `token-binding`이 보고한다.
 - `color`: `colorSpace`가 `srgb`일 때만 비교한다. 채널 오차는 8비트 반올림 이내(`1/510`)다. 다른 색공간이나 `"none"` 성분은 비교할 수 없는 값으로 오류다.
@@ -276,13 +276,13 @@ JSON Schema는 파일 하나만 본다. 아래는 파일 사이 규칙이라 CLI
 | `token-unsupported` | "지원 범위" 밖 기능 |
 | `resolver` | 토큰 파일이 있는데 `tokens/resolver.json`이 없음(오류 위치는 `tokens/resolver.json`). `$ref` 파일이나 `#/sets/x`·`#/modifiers/x` 대상이 없음. set 순환. `resolutionOrder`에 같은 modifier가 두 번. modifier의 `default`가 없거나 `contexts`의 키가 아님. `resolutionOrder`가 닿지 않는 토큰 파일 |
 | `token-path` | 한 조합에서 같은 경로가 토큰이면서 다른 토큰의 상위 그룹 |
-| `token-type` (10) | `$type`이 없는데 별칭도 아님. `$value`가 DTCG 값 모양에 맞지 않음 |
+| `token-type` (10) | 실효 `$type`이 없는데 `$value`가 별칭도 `{ "$ref": ... }` 객체도 아님. 상속된 `$type`으로 `$value`가 DTCG 값 모양에 맞지 않음(자신의 `$type`은 파일 스키마가 검사한다) |
 | `token-alias` | 별칭이 어떤 조합에서 해석되지 않음. 순환. 대상의 `$type`이 그 자리의 기대 타입과 다름 |
-| `token-binding` (8) | 바인딩 참조가 어떤 조합에서 해석되지 않음. 대상 `$type`이 바인딩 위치와 맞지 않음. DTCG 타입이 없는 바인딩 키 |
+| `token-binding` (8) | 바인딩 참조 자신의 대상이 어떤 조합에서 없음. 대상 `$type`이 바인딩 위치와 맞지 않음. DTCG 타입이 없는 바인딩 키. 순환, `$type` 없는 대상, 연쇄 중간의 깨진 토큰은 `token-alias`·`token-type`에 맡긴다 |
 | `token-value` (9) | 바인딩된 필드의 원래 값이 없음. 기본 컨텍스트의 해석값과 다름. 비교할 수 없는 해석값 |
 
-- `token-type`은 토큰 하나에 대해 Ajv 오류를 모두 보고한다. 파일 스키마 검사와 같다. 그룹에서 상속된 `$type`은 상속된 `$type`을 넣은 사본을 DTCG 토큰 검증기(`cli/src/schemas.ts` `validateDtcgToken`)로 검사한다.
-- `resolver`는 `resolutionOrder`가 닿지 않는 set·modifier의 오류(없는 `default` 포함)도 보고한다. 토큰 파일은 `resolutionOrder`가 닿아야 "쓰인다"고 본다.
+- `token-type`은 토큰 하나에 대해 Ajv 오류를 모두 보고한다. 파일 스키마 검사와 같다. 그룹에서 상속된 `$type`은 상속된 `$type`을 넣은 사본을 DTCG 토큰 검증기(`cli/src/schemas.ts` `validateDtcgToken`)로 검사한다. `$value`가 `{ "$ref": ... }` 객체인 토큰은 별칭처럼 `$type` 없음을 보고하지 않는다. `$extends`가 있는 그룹 아래 토큰은 실효 `$type`을 알 수 없어 검사하지 않는다. 두 경우 모두 `token-unsupported`가 원인을 보고한다.
+- `resolver`는 `resolutionOrder`가 닿지 않는 set·modifier의 오류(없는 `default` 포함)도 보고한다. 토큰 파일은 `resolutionOrder`가 닿아야 "쓰인다"고 본다. 따라갈 수 없는 소스나 `resolutionOrder` 항목(없는 파일·set·modifier, 지원하지 않는 `$ref`, 인라인 항목)이 하나라도 있으면 안 쓰인 파일 검사를 건너뛴다. 그 항목이 가리켰을 파일이 "안 쓰임"으로 다시 보고되지 않게 한다.
 - `token-alias`는 병합에서 가려진 정의까지 모두 검사한다. 순환은 멤버마다 보고한다. 깨진 토큰은 자신의 별칭이 깨진 자리에서만 보고한다.
 - `token-unsupported`·`resolver`·`token-path` 오류가 있으면 `token-alias`·`token-binding`·`token-value`는 돌지 않는다. 지원하지 않는 기능이 공급했을 토큰이 "없음"으로 다시 보고되는 것을 막는다. `token-type`은 파일 단위라 돈다.
 - `token-binding`·`token-value`는 해석 연쇄에 `token-type`이나 `token-alias`가 보고한 정의가 있는 바인딩을 건너뛴다.
