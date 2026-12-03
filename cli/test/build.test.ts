@@ -191,8 +191,8 @@ test('each limit fails with limit diagnostic and writes nothing', () => {
   const cases: [Partial<Limits>, string, RegExp][] = [
     [{ htmlBytes: 10 }, 'index.html', /^exceeds 10 B publish limit \(\d+ bytes\)$/],
     [{ assetBytes: 10 }, 'assets/img/dot.png', /^exceeds 10 B publish limit \(\d+ bytes\)$/],
-    [{ fileCount: 1 }, '', /^dist has 2 files, publish limit is 1$/],
-    [{ totalBytes: 10 }, '', /^dist total \d+ bytes exceeds 10 B publish limit$/],
+    [{ fileCount: 1 }, 'dist', /^dist has 2 files, publish limit is 1$/],
+    [{ totalBytes: 10 }, 'dist', /^dist total \d+ bytes exceeds 10 B publish limit$/],
   ];
   for (const [i, [lim, file, message]] of cases.entries()) {
     const { design, out } = sandbox(`build-limit-${i}`);

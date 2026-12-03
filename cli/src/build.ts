@@ -123,10 +123,10 @@ function checkLimits(htmlBytes: number, src: DesignSource, limits: Limits): Diag
   }
   const fileCount = 1 + src.assets.length;
   if (fileCount > limits.fileCount) {
-    limit('', `dist has ${fileCount} files, publish limit is ${limits.fileCount}`);
+    limit('dist', `dist has ${fileCount} files, publish limit is ${limits.fileCount}`);
   }
   if (total > limits.totalBytes) {
-    limit('', `dist total ${total} bytes exceeds ${formatLimit(limits.totalBytes)} publish limit`);
+    limit('dist', `dist total ${total} bytes exceeds ${formatLimit(limits.totalBytes)} publish limit`);
   }
   return found;
 }
