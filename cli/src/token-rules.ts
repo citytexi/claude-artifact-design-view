@@ -1,5 +1,6 @@
+import { collectBindings, type Binding } from './bindings.js';
 import type { Diagnostic } from './diagnostics.js';
-import type { ValidSource } from './model.js';
+import type { TokenType, ValidSource } from './model.js';
 import { validateDtcgToken } from './schemas.js';
 import {
   aliasSites,
@@ -92,6 +93,45 @@ export const tokenAliasRule: ValidationRule = (src) => {
   }).map(({ file, pointer, message, rule }) => ({ file, pointer, message, rule }));
 };
 
+/**
+ * 8. Binding references: missing in some combination, target $type not accepted at the bound
+ * position, or a key DTCG has no type for. Every combination is checked. A reference into a
+ * broken or untyped token is left to that token's own report.
+ */
+export const tokenBindingRule: ValidationRule = (src) => {
+  const r = resolveTokens(src);
+  if (r.blocked) return [];
+  const bindings = collectBindings(src);
+  const out: Diagnostic[] = [];
+  const resolvable: Array<Binding & { allowed: TokenType[] }> = [];
+  for (const b of bindings) {
+    if (b.allowed === null) {
+      out.push({
+        file: b.file,
+        pointer: b.pointer,
+        message: `${b.key} binding has no DTCG token type`,
+        rule: 'token-binding',
+      });
+    } else resolvable.push({ ...b, allowed: b.allowed });
+  }
+  const checked = byCombination(r.combinations, (c) => {
+    const found: TokenProblem[] = [];
+    for (const b of resolvable) {
+      const res = resolveRef(c, b.ref);
+      let message: string | undefined;
+      if (!res.ok) {
+        if (res.direct && res.reason === 'missing') message = `token not found: ${b.ref}`;
+      } else if (!b.allowed.includes(res.type)) {
+        message = `${b.ref} has $type ${res.type}; ${b.key} needs ${b.allowed.join(' or ')}`;
+      }
+      if (message) found.push({ rule: 'token-binding', file: b.file, pointer: b.pointer, message });
+    }
+    return found;
+  });
+  for (const { file, pointer, message, rule } of checked) out.push({ file, pointer, message, rule });
+  return out;
+};
+
 /** Token resolution rules, in the order later tasks extend: see the design spec. */
 export const tokenRules: ValidationRule[] = [
   tokenUnsupportedRule,
@@ -99,5 +139,6 @@ export const tokenRules: ValidationRule[] = [
   tokenPathRule,
   tokenTypeRule,
   tokenAliasRule,
+  tokenBindingRule,
 ];
 

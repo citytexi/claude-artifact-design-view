@@ -12,7 +12,7 @@ export interface FlatToken {
 }
 
 export interface TokenProblem {
-  rule: 'token-unsupported' | 'resolver' | 'token-path' | 'token-alias';
+  rule: 'token-unsupported' | 'resolver' | 'token-path' | 'token-alias' | 'token-binding';
   file: string;
   pointer: string;
   message: string;
@@ -313,7 +313,9 @@ export function byCombination(
     }
   }
   return [...found.values()].map(({ problem, failed }) => {
-    const checked = combinations.filter((c) => c.files.includes(problem.file));
+    // A file no combination lists (a screen or component with a binding) is checked in all of them.
+    const listing = combinations.filter((c) => c.files.includes(problem.file));
+    const checked = listing.length > 0 ? listing : combinations;
     if (checked.every((c) => failed.has(c))) return problem;
     const first = checked.find((c) => failed.has(c))!;
     return { ...problem, message: `${problem.message} (${first.label})` };

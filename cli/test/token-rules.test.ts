@@ -2,7 +2,7 @@ import { readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, test } from 'vitest';
 import type { ValidSource } from '../src/model.js';
-import { resolverRule, tokenAliasRule, tokenUnsupportedRule } from '../src/token-rules.js';
+import { resolverRule, tokenAliasRule, tokenBindingRule, tokenUnsupportedRule } from '../src/token-rules.js';
 import { validateDesign } from '../src/validate.js';
 import { copyFixture, fixturePath, writeJson } from './helpers.js';
 
@@ -291,5 +291,90 @@ describe('token-alias', () => {
     });
     expect(at(dir, 'token-unsupported')).toHaveLength(1);
     expect(validateDesign(dir, { rules: [tokenAliasRule] }).diagnostics).toEqual([]);
+  });
+});
+
+describe('token-binding', () => {
+  const HOME = 'screens/home.json';
+  const bind = (dir: string) =>
+    validateDesign(dir)
+      .diagnostics.filter((x) => x.rule === 'token-binding')
+      .map(({ file, pointer, message }) => ({ file, pointer, message }));
+  const withBindings = (name: string, add: Record<string, string>) =>
+    variant(name, HOME, (d) => {
+      Object.assign(d.boundVariables, add);
+    });
+  const P = '/boundVariables/';
+
+  test('missing in every combination has no suffix', () => {
+    const dir = withBindings('bind-missing', { itemSpacing: '{space.nope}' });
+    expect(bind(dir)).toEqual([{ file: HOME, pointer: P + 'itemSpacing', message: 'token not found: {space.nope}' }]);
+  });
+
+  test('present in one combination only names the other', () => {
+    const dir = variant2(withBindings('bind-dark', { itemSpacing: '{space.light-only}' }), LIGHT, (d) => {
+      d.space = { $type: 'dimension', 'light-only': { $value: { value: 1, unit: 'px' } } };
+    });
+    expect(bind(dir)).toEqual([
+      { file: HOME, pointer: P + 'itemSpacing', message: 'token not found: {space.light-only} (theme=dark)' },
+    ]);
+  });
+
+  test('type not accepted at the position', () => {
+    const dir = withBindings('bind-type', {
+      width: '{color.brand}',
+      lineHeight: '{opacity.muted}',
+      opacity: '{space.sm}',
+    });
+    expect(bind(dir)).toEqual([
+      { file: HOME, pointer: P + 'lineHeight', message: '{opacity.muted} has $type number; lineHeight needs dimension' },
+      { file: HOME, pointer: P + 'opacity', message: '{space.sm} has $type dimension; opacity needs number' },
+      { file: HOME, pointer: P + 'width', message: '{color.brand} has $type color; width needs dimension or number' },
+    ]);
+  });
+
+  test('color bound to a dimension token', () => {
+    const dir = variant('bind-paint', HOME, (d) => {
+      d.fills[0].boundVariables.color = '{space.sm}';
+    });
+    expect(bind(dir)).toEqual([
+      { file: HOME, pointer: '/fills/0/boundVariables/color', message: '{space.sm} has $type dimension; color needs color' },
+    ]);
+  });
+
+  test('a key with no DTCG type is reported without resolving', () => {
+    const dir = withBindings('bind-nodtcg', { fontStyle: '{space.nope}' });
+    expect(bind(dir)).toEqual([{ file: HOME, pointer: P + 'fontStyle', message: 'fontStyle binding has no DTCG token type' }]);
+  });
+
+  test('a binding to a token in a cycle is left to token-alias', () => {
+    const dir = variant2(withBindings('bind-cycle', { itemSpacing: '{space.a}' }), BASE, (d) => {
+      d.space.a = { $value: '{space.b}' };
+      d.space.b = { $value: '{space.a}' };
+    });
+    expect(bind(dir)).toEqual([]);
+    expect(at(dir, 'token-alias')).toHaveLength(2);
+  });
+
+  test('a binding to an untyped token is left to token-type', () => {
+    const dir = variant2(withBindings('bind-untyped', { itemSpacing: '{loose}' }), BASE, (d) => {
+      d.loose = { $value: 5 };
+    });
+    expect(bind(dir)).toEqual([]);
+  });
+
+  test('no token files at all: every binding is not found', () => {
+    const dir = copyFixture('tokens', 'token-rules-bind-notokens');
+    rmSync(join(dir, 'tokens'), { recursive: true });
+    const out = validateDesign(dir, { rules: [tokenBindingRule] }).diagnostics;
+    expect(out.length).toBeGreaterThan(0);
+    for (const x of out) expect(x.message).toMatch(/^token not found: \{[^}]+\}$/);
+  });
+
+  test('blocked by token-unsupported', () => {
+    const dir = variant2(withBindings('bind-blocked', { itemSpacing: '{space.nope}' }), RES, (d) => {
+      d.sets.base.sources.push({ extra: { $type: 'number', $value: 1 } });
+    });
+    expect(validateDesign(dir, { rules: [tokenBindingRule] }).diagnostics).toEqual([]);
   });
 });
