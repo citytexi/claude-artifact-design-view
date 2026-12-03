@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest';
 import type { ValidSource } from '../src/model.js';
-import { flattenTokens, resolveTokens } from '../src/tokens.js';
+import { aliasSites, flattenTokens, resolveRef, resolveTokens, type FlatToken } from '../src/tokens.js';
 
 const dim = { value: 8, unit: 'px' };
 
@@ -91,5 +91,113 @@ describe('resolveTokens', () => {
       problems: [],
       blocked: false,
     });
+  });
+});
+
+describe('merge and alias resolution', () => {
+  const brand = (g: number) => ({ colorSpace: 'srgb', components: [0, g, 1] });
+  const src = {
+    tokens: [
+      {
+        file: 'tokens/base.tokens.json',
+        data: {
+          color: {
+            $type: 'color',
+            surface: { $value: '{color.brand}' },
+            a: { $value: '{color.b}' },
+            b: { $value: '{color.a}' },
+          },
+        },
+      },
+      { file: 'tokens/light.tokens.json', data: { color: { $type: 'color', brand: { $value: brand(0.5) } } } },
+      { file: 'tokens/dark.tokens.json', data: { color: { $type: 'color', brand: { $value: brand(0.75) } } } },
+    ],
+    resolver: {
+      file: 'tokens/resolver.json',
+      data: {
+        sets: { base: { sources: [{ $ref: 'base.tokens.json' }] } },
+        modifiers: {
+          theme: {
+            contexts: { light: [{ $ref: 'light.tokens.json' }], dark: [{ $ref: 'dark.tokens.json' }] },
+            default: 'light',
+          },
+        },
+        resolutionOrder: [{ $ref: '#/sets/base' }, { $ref: '#/modifiers/theme' }],
+      },
+    },
+  } as unknown as ValidSource;
+  const r = resolveTokens(src);
+  const dark = r.combinations.find((c) => c.label === 'theme=dark')!;
+
+  test('later files override earlier ones', () => {
+    expect(r.problems).toEqual([]);
+    expect(resolveRef(dark, '{color.brand}')).toMatchObject({
+      ok: true,
+      type: 'color',
+      value: brand(0.75),
+      token: { file: 'tokens/dark.tokens.json', path: 'color.brand' },
+    });
+  });
+
+  test('alias chains resolve to the end value', () => {
+    expect(resolveRef(dark, '{color.surface}')).toMatchObject({ ok: true, type: 'color', value: brand(0.75) });
+  });
+
+  test('missing and cycle', () => {
+    expect(resolveRef(dark, '{color.nope}')).toMatchObject({ ok: false, reason: 'missing' });
+    expect(resolveRef(dark, '{color.a}')).toMatchObject({ ok: false, reason: 'cycle' });
+  });
+});
+
+describe('aliasSites', () => {
+  const tok = (pointer: string, type: FlatToken['type'], value: unknown): FlatToken => ({
+    path: 'x',
+    file: 'f',
+    pointer,
+    type,
+    value,
+  });
+
+  test('shadow sub-field alias expects the sub-field type', () => {
+    const t = tok('/shadow/card', 'shadow', { color: '{color.shadow}', offsetX: dim, offsetY: dim, blur: dim, spread: dim });
+    expect(aliasSites(t)).toEqual([{ pointer: '/shadow/card/$value/color', ref: '{color.shadow}', expected: 'color' }]);
+  });
+
+  test('whole shadow array item alias expects shadow', () => {
+    const t = tok('/shadow/stack', 'shadow', ['{shadow.a}', { color: '{color.c}', offsetX: '{space.x}' }]);
+    expect(aliasSites(t)).toEqual([
+      { pointer: '/shadow/stack/$value/0', ref: '{shadow.a}', expected: 'shadow' },
+      { pointer: '/shadow/stack/$value/1/color', ref: '{color.c}', expected: 'color' },
+      { pointer: '/shadow/stack/$value/1/offsetX', ref: '{space.x}', expected: 'dimension' },
+    ]);
+  });
+
+  test('whole-value alias expects the token type, or none when untyped', () => {
+    expect(aliasSites(tok('/a', 'color', '{b}'))).toEqual([{ pointer: '/a/$value', ref: '{b}', expected: 'color' }]);
+    expect(aliasSites(tok('/a', undefined, '{b}'))).toEqual([{ pointer: '/a/$value', ref: '{b}', expected: undefined }]);
+  });
+
+  test('nested composites: border style dashArray, gradient, typography, transition, cubicBezier', () => {
+    expect(aliasSites(tok('/b', 'border', { color: '{c}', width: '{w}', style: { dashArray: ['{d}'], lineCap: 'round' } })))
+      .toEqual([
+        { pointer: '/b/$value/color', ref: '{c}', expected: 'color' },
+        { pointer: '/b/$value/width', ref: '{w}', expected: 'dimension' },
+        { pointer: '/b/$value/style/dashArray/0', ref: '{d}', expected: 'dimension' },
+      ]);
+    expect(aliasSites(tok('/g', 'gradient', ['{g}', { color: '{c}', position: '{p}' }]))).toEqual([
+      { pointer: '/g/$value/0', ref: '{g}', expected: 'gradient' },
+      { pointer: '/g/$value/1/color', ref: '{c}', expected: 'color' },
+      { pointer: '/g/$value/1/position', ref: '{p}', expected: 'number' },
+    ]);
+    expect(
+      aliasSites(tok('/t', 'typography', { fontFamily: '{f}', fontSize: '{s}', fontWeight: '{w}', lineHeight: '{l}' })).map(
+        (s) => s.expected,
+      ),
+    ).toEqual(['fontFamily', 'dimension', 'fontWeight', 'number']);
+    expect(aliasSites(tok('/t', 'transition', { duration: '{d}', timingFunction: '{c}' })).map((s) => s.expected)).toEqual([
+      'duration',
+      'cubicBezier',
+    ]);
+    expect(aliasSites(tok('/c', 'cubicBezier', ['{n}', 0, 1, 1])).map((s) => s.expected)).toEqual(['number']);
   });
 });

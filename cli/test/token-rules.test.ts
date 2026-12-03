@@ -2,7 +2,7 @@ import { readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, test } from 'vitest';
 import type { ValidSource } from '../src/model.js';
-import { resolverRule, tokenUnsupportedRule } from '../src/token-rules.js';
+import { resolverRule, tokenAliasRule, tokenUnsupportedRule } from '../src/token-rules.js';
 import { validateDesign } from '../src/validate.js';
 import { copyFixture, fixturePath, writeJson } from './helpers.js';
 
@@ -11,6 +11,15 @@ type Json = any;
 /** Copies the tokens fixture, lets `edit` change one JSON file, and returns the copy. */
 export function variant(tmpName: string, file: string, edit: (data: Json) => void): string {
   const dir = copyFixture('tokens', `token-rules-${tmpName}`);
+  const p = join(dir, file);
+  const data = JSON.parse(readFileSync(p, 'utf8'));
+  edit(data);
+  writeFileSync(p, JSON.stringify(data));
+  return dir;
+}
+
+/** Edits one more JSON file in a copy made by `variant`. */
+function variant2(dir: string, file: string, edit: (data: Json) => void): string {
   const p = join(dir, file);
   const data = JSON.parse(readFileSync(p, 'utf8'));
   edit(data);
@@ -168,5 +177,119 @@ describe('resolver', () => {
     const src = { tokens: [], resolver: null } as unknown as ValidSource;
     expect(tokenUnsupportedRule(src)).toEqual([]);
     expect(resolverRule(src)).toEqual([]);
+  });
+});
+
+const DARK = 'tokens/dark.tokens.json';
+const LIGHT = 'tokens/light.tokens.json';
+const srgb = { colorSpace: 'srgb', components: [1, 0, 0] };
+
+describe('token-path', () => {
+  test('a token in one file and tokens under its path in a later file', () => {
+    let dir = variant('path-group', BASE, (d) => {
+      d.color.brand = { $value: srgb };
+    });
+    dir = variant2(dir, DARK, (d) => {
+      d.color.brand = { hover: { $value: srgb } };
+    });
+    expect(validateDesign(dir).diagnostics.filter((x) => x.rule === 'token-path')).toEqual([
+      {
+        file: DARK,
+        pointer: '/color/brand/hover',
+        message: 'token color.brand.hover is inside token color.brand',
+        rule: 'token-path',
+      },
+    ]);
+  });
+
+  test('the same file in a set and in a context is not a conflict', () => {
+    const dir = variant('path-same-file', RES, (d) => {
+      d.sets.base.sources.push({ $ref: 'dark.tokens.json' });
+    });
+    expect(validateDesign(dir).diagnostics).toEqual([]);
+  });
+});
+
+describe('token-alias', () => {
+  const alias = (dir: string) =>
+    validateDesign(dir)
+      .diagnostics.filter((x) => x.rule === 'token-alias')
+      .map(({ file, pointer, message }) => ({ file, pointer, message }));
+
+  test('missing in one combination only names that combination', () => {
+    let dir = variant('alias-dark', BASE, (d) => {
+      d.color.accent = { $value: '{color.nope}' };
+    });
+    dir = variant2(dir, LIGHT, (d) => {
+      d.color.nope = { $value: srgb };
+    });
+    expect(alias(dir)).toEqual([
+      { file: BASE, pointer: '/color/accent/$value', message: 'token not found: {color.nope} (theme=dark)' },
+    ]);
+  });
+
+  test('missing in every checked combination has no suffix', () => {
+    const dir = variant('alias-all', DARK, (d) => {
+      d.color.accent = { $value: '{color.nope}' };
+    });
+    expect(alias(dir)).toEqual([{ file: DARK, pointer: '/color/accent/$value', message: 'token not found: {color.nope}' }]);
+  });
+
+  test('cycle is reported at every definition on it', () => {
+    const dir = variant('alias-cycle', BASE, (d) => {
+      d.color.a = { $value: '{color.b}' };
+      d.color.b = { $value: '{color.a}' };
+      d.color.c = { $value: '{color.a}' };
+    });
+    const out = alias(dir);
+    expect(out.map((x) => x.pointer)).toEqual(['/color/a/$value', '/color/b/$value']);
+    for (const x of out) expect(x.message).toContain('cycle');
+  });
+
+  test('target $type differs from the sub-field type', () => {
+    const dir = variant('alias-type', BASE, (d) => {
+      d.elevation.card.$value.color = '{space.sm}';
+    });
+    expect(alias(dir)).toEqual([
+      {
+        file: BASE,
+        pointer: '/elevation/card/$value/color',
+        message: '{space.sm} has $type dimension, expected color',
+      },
+    ]);
+  });
+
+  test('alias to a broken token is reported only at the broken site', () => {
+    const dir = variant('alias-downstream', BASE, (d) => {
+      d.color.broken = { $value: '{color.nope}' };
+      d.color.user = { $value: '{color.broken}' };
+      d.loose = { $value: 5 };
+      d.color.untyped = { $value: '{loose}' };
+    });
+    expect(alias(dir)).toEqual([{ file: BASE, pointer: '/color/broken/$value', message: 'token not found: {color.nope}' }]);
+  });
+
+  test('a definition shadowed in every combination is still checked, once', () => {
+    let dir = variant('alias-shadowed', BASE, (d) => {
+      d.color.bg = { $value: '{color.nope}' };
+    });
+    dir = variant2(dir, LIGHT, (d) => {
+      d.color.bg = { $value: srgb };
+    });
+    dir = variant2(dir, DARK, (d) => {
+      d.color.bg = { $value: srgb };
+    });
+    expect(alias(dir)).toEqual([{ file: BASE, pointer: '/color/bg/$value', message: 'token not found: {color.nope}' }]);
+  });
+
+  test('blocked by token-unsupported', () => {
+    let dir = variant('alias-blocked', BASE, (d) => {
+      d.color.accent = { $value: '{color.nope}' };
+    });
+    dir = variant2(dir, RES, (d) => {
+      d.sets.base.sources.push({ extra: { $type: 'number', $value: 1 } });
+    });
+    expect(at(dir, 'token-unsupported')).toHaveLength(1);
+    expect(validateDesign(dir, { rules: [tokenAliasRule] }).diagnostics).toEqual([]);
   });
 });

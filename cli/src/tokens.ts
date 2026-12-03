@@ -158,6 +158,12 @@ function computeResolution(src: ValidSource): Resolution {
     });
   }
 
+  for (const c of combinations) {
+    for (const f of c.files) for (const t of tokensByFile.get(f)!) c.tokens.set(t.path, t);
+  }
+  // Merging is meaningless while the token set itself is in doubt.
+  if (problems.length === 0) problems.push(...byCombination(combinations, (c) => pathConflicts(c, tokensByFile)));
+
   const blocked = problems.some(
     (p) => p.rule === 'token-unsupported' || p.rule === 'resolver' || p.rule === 'token-path',
   );
@@ -286,4 +292,165 @@ function expandResolver(
   });
   const found = combinations.findIndex((c) => c.context.every(([m, ctx]) => modifiers[m].default === ctx));
   return { combinations, defaultIndex: found === -1 ? 0 : found };
+}
+
+/**
+ * Runs `check` per combination and reports each `(file, pointer, message)` once. The message gets
+ * ` (<label>)` of the first failing combination unless it failed in every combination whose files
+ * include its file.
+ */
+export function byCombination(
+  combinations: Combination[],
+  check: (c: Combination) => TokenProblem[],
+): TokenProblem[] {
+  const found = new Map<string, { problem: TokenProblem; failed: Set<Combination> }>();
+  for (const c of combinations) {
+    for (const p of check(c)) {
+      const key = `${p.file}\0${p.pointer}\0${p.message}`;
+      const entry = found.get(key) ?? { problem: p, failed: new Set() };
+      entry.failed.add(c);
+      found.set(key, entry);
+    }
+  }
+  return [...found.values()].map(({ problem, failed }) => {
+    const checked = combinations.filter((c) => c.files.includes(problem.file));
+    if (checked.every((c) => failed.has(c))) return problem;
+    const first = checked.find((c) => failed.has(c))!;
+    return { ...problem, message: `${problem.message} (${first.label})` };
+  });
+}
+
+/**
+ * Paths that are a token in one merged file and a group above tokens in another file of the same
+ * combination, reported at the token of the later file. A file listed twice counts once.
+ */
+function pathConflicts(c: Combination, tokensByFile: Map<string, FlatToken[]>): TokenProblem[] {
+  const out: TokenProblem[] = [];
+  const seen = new Set<string>();
+  const groups = new Set<string>();
+  for (const file of new Set(c.files)) {
+    const tokens = tokensByFile.get(file)!;
+    for (const t of tokens) {
+      const parts = t.path.split('.');
+      const ancestor = parts.slice(1).map((_, i) => parts.slice(0, i + 1).join('.')).find((a) => seen.has(a));
+      const message =
+        ancestor !== undefined
+          ? `token ${t.path} is inside token ${ancestor}`
+          : groups.has(t.path)
+            ? `token ${t.path} is also a group of tokens in another file`
+            : undefined;
+      if (message) out.push({ rule: 'token-path', file, pointer: t.pointer, message });
+    }
+    for (const t of tokens) {
+      seen.add(t.path);
+      const parts = t.path.split('.');
+      for (let i = 1; i < parts.length; i++) groups.add(parts.slice(0, i).join('.'));
+    }
+  }
+  return out;
+}
+
+export type Resolved =
+  | { ok: true; token: FlatToken; type: TokenType; value: unknown }
+  | {
+      ok: false;
+      reason: 'missing' | 'cycle' | 'untyped';
+      /**
+       * The failure belongs to this reference itself: its target is missing or untyped, or the
+       * cycle returns to the token it is written in (`from`, else its target). Otherwise a token
+       * further down the chain is broken and is reported at its own alias.
+       */
+      direct: boolean;
+    };
+
+/**
+ * Resolves `{a.b}` in a combination's merged tokens, following whole-value and inner aliases.
+ * An alias token without `$type` takes its target's. `from` is the token the reference is written
+ * in, which may be a definition another file overrides in `c`.
+ */
+export function resolveRef(c: Combination, ref: string, from?: FlatToken): Resolved {
+  const stack: FlatToken[] = from ? [from] : [];
+  let origin = from;
+
+  const follow = (r: string, depth: number): Resolved => {
+    const target = c.tokens.get(r.slice(1, -1));
+    if (!target) return { ok: false, reason: 'missing', direct: depth === 0 };
+    origin ??= target;
+    if (stack.includes(target)) return { ok: false, reason: 'cycle', direct: target === origin };
+    stack.push(target);
+    const out = resolveToken(target, depth);
+    stack.pop();
+    return out;
+  };
+
+  const resolveToken = (t: FlatToken, depth: number): Resolved => {
+    if (isAlias(t.value)) {
+      const r = follow(t.value, depth + 1);
+      if (!r.ok) return r;
+      return { ok: true, token: t, type: t.type ?? r.type, value: r.value };
+    }
+    if (t.type === undefined) return { ok: false, reason: 'untyped', direct: depth === 0 };
+    let failed: Resolved | undefined;
+    const substitute = (v: unknown): unknown => {
+      if (failed) return v;
+      if (isAlias(v)) {
+        const r = follow(v, depth + 1);
+        if (!r.ok) {
+          failed = r;
+          return v;
+        }
+        return r.value;
+      }
+      if (Array.isArray(v)) return v.map(substitute);
+      if (isObject(v)) return Object.fromEntries(Object.entries(v).map(([k, x]) => [k, substitute(x)]));
+      return v;
+    };
+    const value = substitute(t.value);
+    return failed ?? { ok: true, token: t, type: t.type, value };
+  };
+
+  return follow(ref, 0);
+}
+
+/** Expected types of sub-fields, from the spec table "별칭 자리의 기대 타입". */
+type Slot = TokenType | 'dashArray';
+const FIELDS: Partial<Record<Slot, Record<string, Slot>>> = {
+  border: { color: 'color', width: 'dimension', style: 'strokeStyle' },
+  shadow: { color: 'color', offsetX: 'dimension', offsetY: 'dimension', blur: 'dimension', spread: 'dimension' },
+  typography: {
+    fontFamily: 'fontFamily',
+    fontSize: 'dimension',
+    letterSpacing: 'dimension',
+    fontWeight: 'fontWeight',
+    lineHeight: 'number',
+  },
+  gradient: { color: 'color', position: 'number' },
+  transition: { duration: 'duration', delay: 'duration', timingFunction: 'cubicBezier' },
+  strokeStyle: { dashArray: 'dashArray' },
+};
+/** Expected types of array items; a shadow or gradient item is itself a shadow or gradient. */
+const ITEMS: Partial<Record<Slot, Slot>> = {
+  shadow: 'shadow',
+  gradient: 'gradient',
+  cubicBezier: 'number',
+  dashArray: 'dimension',
+};
+
+/**
+ * Every alias in a token's `$value` with its pointer in the token file and the type expected
+ * there. A whole-value alias expects the token's effective `$type` (none if untyped).
+ */
+export function aliasSites(t: FlatToken): Array<{ pointer: string; ref: string; expected: TokenType | undefined }> {
+  const out: Array<{ pointer: string; ref: string; expected: TokenType | undefined }> = [];
+  const visit = (v: unknown, slot: Slot | undefined, ptr: string): void => {
+    if (isAlias(v)) {
+      out.push({ pointer: ptr, ref: v, expected: slot === 'dashArray' ? undefined : slot });
+    } else if (Array.isArray(v)) {
+      v.forEach((item, i) => visit(item, slot && ITEMS[slot], pointer(ptr, i)));
+    } else if (isObject(v)) {
+      for (const [k, child] of Object.entries(v)) visit(child, slot && FIELDS[slot]?.[k], pointer(ptr, k));
+    }
+  };
+  visit(t.value, t.type, pointer(t.pointer, '$value'));
+  return out;
 }
