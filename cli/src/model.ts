@@ -19,10 +19,34 @@ export type NodeType =
   | 'COMPONENT_SET'
   | 'INSTANCE';
 
+/** Token bindings: field name to a DTCG curly brace reference such as {color.primary}. */
+export type BoundVariables = Record<string, string>;
+
+export interface Rgba {
+  r: number;
+  g: number;
+  b: number;
+  a: number;
+}
+
 export interface Paint {
   type: 'SOLID' | 'GRADIENT_LINEAR' | 'GRADIENT_RADIAL' | 'GRADIENT_ANGULAR' | 'GRADIENT_DIAMOND' | 'IMAGE';
   /** Only on IMAGE paints: a path relative to design/assets/. */
   imageRef?: string;
+  /** Only on SOLID paints. */
+  color?: Rgba;
+  /** Only on gradient paints. */
+  gradientStops?: Array<{ position: number; color: Rgba; boundVariables?: BoundVariables }>;
+  boundVariables?: BoundVariables;
+}
+
+export interface Effect {
+  type: 'DROP_SHADOW' | 'INNER_SHADOW' | 'LAYER_BLUR' | 'BACKGROUND_BLUR';
+  color?: Rgba;
+  offset?: { x: number; y: number };
+  radius: number;
+  spread?: number;
+  boundVariables?: BoundVariables;
 }
 
 export type Action =
@@ -50,16 +74,46 @@ export interface ComponentPropertyDefinition {
 export interface ComponentProperty {
   type: ComponentPropertyType;
   value: boolean | string;
+  boundVariables?: BoundVariables;
 }
 
-export interface TypeStyleOverride {
-  fills?: Paint[];
+export interface TypeStyle {
+  fontFamily: string;
+  fontStyle?: string;
+  fontWeight: number;
+  fontSize: number;
+  letterSpacing: number;
+  lineHeightPx: number;
+  paragraphSpacing?: number;
+  paragraphIndent?: number;
+  boundVariables?: BoundVariables;
 }
+
+export type TypeStyleOverride = Partial<TypeStyle> & { fills?: Paint[] };
 
 interface BaseNode {
   id: string;
   name: string;
   interactions?: Interaction[];
+  absoluteBoundingBox: { x: number; y: number; width: number; height: number };
+  opacity?: number;
+  effects?: Effect[];
+  minWidth?: number;
+  maxWidth?: number;
+  minHeight?: number;
+  maxHeight?: number;
+  itemSpacing?: number;
+  counterAxisSpacing?: number;
+  paddingLeft?: number;
+  paddingRight?: number;
+  paddingTop?: number;
+  paddingBottom?: number;
+  cornerRadius?: number;
+  /** Top-left, top-right, bottom-right, bottom-left. */
+  rectangleCornerRadii?: [number, number, number, number];
+  strokeWeight?: number;
+  individualStrokeWeights?: { top: number; right: number; bottom: number; left: number };
+  boundVariables?: BoundVariables;
 }
 
 interface GeometryFields {
@@ -89,6 +143,7 @@ export interface BooleanOperationNode extends BaseNode, GeometryFields {
 export interface TextNode extends BaseNode, GeometryFields {
   type: 'TEXT';
   characters: string;
+  style: TypeStyle;
   characterStyleOverrides?: number[];
   styleOverrideTable?: Record<string, TypeStyleOverride>;
 }
@@ -151,13 +206,52 @@ export interface ComponentFile {
   root: ComponentNode | ComponentSetNode;
 }
 
+export type TokenType =
+  | 'color'
+  | 'dimension'
+  | 'fontFamily'
+  | 'fontWeight'
+  | 'duration'
+  | 'cubicBezier'
+  | 'number'
+  | 'strokeStyle'
+  | 'border'
+  | 'transition'
+  | 'shadow'
+  | 'gradient'
+  | 'typography';
+
+/** A DTCG group: reserved $-fields plus child groups and tokens keyed by name. */
+export interface DtcgGroup {
+  $type?: TokenType;
+  $extends?: string;
+  $root?: unknown;
+  [name: string]: unknown;
+}
+
+export interface DtcgToken {
+  $value?: unknown;
+  $type?: TokenType;
+  $ref?: string;
+}
+
+export interface ResolverRef {
+  $ref: string;
+}
+
+export interface ResolverData {
+  sets?: Record<string, { sources: unknown[] }>;
+  modifiers?: Record<string, { contexts: Record<string, unknown[]>; default?: string }>;
+  resolutionOrder: unknown[];
+}
+
 export interface ValidSource {
   dir: string;
   document: DocumentData;
   screens: ScreenFile[];
   components: ComponentFile[];
-  tokens: Array<{ file: string; data: unknown }>;
-  resolver: { file: string; data: unknown } | null;
+  tokens: Array<{ file: string; data: DtcgGroup }>;
+  resolver: { file: string; data: ResolverData } | null;
   assets: AssetFile[];
 }
 
@@ -191,10 +285,10 @@ export function asValidSource(src: DesignSource): ValidSource {
         out.components.push({ file: f.file, root: f.data as ComponentNode | ComponentSetNode });
         break;
       case 'tokens':
-        out.tokens.push({ file: f.file, data: f.data });
+        out.tokens.push({ file: f.file, data: f.data as DtcgGroup });
         break;
       case 'resolver':
-        out.resolver = { file: f.file, data: f.data };
+        out.resolver = { file: f.file, data: f.data as ResolverData };
         break;
     }
   }

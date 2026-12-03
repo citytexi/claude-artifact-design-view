@@ -1,0 +1,22 @@
+{
+  "id": "20:1",
+  "name": "Card",
+  "type": "COMPONENT",
+  "absoluteBoundingBox": { "x": 0, "y": 0, "width": 200, "height": 100 },
+  "effects": [
+    {
+      "type": "DROP_SHADOW",
+      "color": { "r": 0, "g": 0, "b": 0, "a": 0.25 },
+      "offset": { "x": 0, "y": 8 },
+      "radius": 8,
+      "spread": 0,
+      "boundVariables": {
+        "color": "{color.shadow}",
+        "radius": "{space.sm}",
+        "spread": "{space.none}",
+        "offsetX": "{space.none}",
+        "offsetY": "{space.sm}"
+      }
+    }
+  ]
+}

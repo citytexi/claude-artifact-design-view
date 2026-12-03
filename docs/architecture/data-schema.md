@@ -7,7 +7,7 @@ verified: 2026-12-03
 related_spec: docs/superpowers/specs/2026-12-03-design-view-kit-design.md (4.1–4.4, 4.8, 7)
 related_adr: [ADR-0001, ADR-0003, ADR-0004, ADR-0008, ADR-0013]
 related_architecture: [data-contract]
-related_code: schema/node.schema.json, schema/screen.schema.json, schema/component.schema.json, schema/document.schema.json, schema/vendor/dtcg/, cli/src/structure.ts structureRules
+related_code: schema/node.schema.json, schema/screen.schema.json, schema/component.schema.json, schema/document.schema.json, schema/vendor/dtcg/, cli/src/structure.ts structureRules, cli/src/tokens.ts, cli/src/bindings.ts collectBindings, cli/src/token-rules.ts tokenRules
 tags: [architecture, data, schema]
 ---
 
@@ -192,6 +192,54 @@ Figma REST `Interaction` 형태다: `{ trigger, actions[] }`.
 - Resolver `version`은 `"2025.10"`이다. Resolver 스펙 본문은 루트 표에 `2025-10-01`, 4.1.2절에 `2025-11-01`로 서로 다르게 적었다. 이 키트는 기계로 검사할 수 있는 DTCG 공식 스키마(`resolver.json`의 `version.const`)를 따른다.
 - 공식 스키마는 커밋을 고정해 `schema/vendor/dtcg/`에 복사해 두었다(출처·라이선스: 그 디렉토리의 `README.md`).
 
+### 지원 범위
+
+`validate`는 DTCG의 일부만 해석한다. 해석하지 못하는 기능은 무시하지 않고 `token-unsupported` 오류로 알린다(ADR-0013).
+
+| 영역 | 지원 | 오류(`token-unsupported`) |
+|---|---|---|
+| 토큰 파일 | 토큰, 그룹, 그룹 `$type` 상속(같은 파일 안), `$description`, `$extensions`, `$deprecated`. 별칭은 `$value` 전체이거나 복합 값의 하위 필드·배열 항목이 중괄호 참조인 경우 | 토큰의 `$ref`, 값 안의 `{ "$ref": ... }`, 그룹 `$extends`, `$root` |
+| Resolver | `sets.<name>.sources[]`와 `modifiers.<name>.contexts.<ctx>[]`의 `{ "$ref": "<파일>" }` 또는 `{ "$ref": "#/sets/<name>" }`. `resolutionOrder[]`의 `{ "$ref": "#/sets/<name>" }` 또는 `{ "$ref": "#/modifiers/<name>" }` | 인라인 토큰 소스, `resolutionOrder`의 인라인 set·modifier, 위 형태가 아닌 `$ref`(URL, `tokens/` 밖 경로, `#/sets/x/...`처럼 더 깊은 포인터) |
+
+- 파일을 가리키는 `$ref`는 `tokens/` 안의 파일 이름 하나다. `.tokens.json`으로 끝나고 그 앞에 이름이 있으며, 경로 구분자(`/`, `\`), `..`, `:`, `#`를 담지 않는다(예: `base.tokens.json`, `Base.tokens.json`). 로더는 `.tokens.json`으로 끝나는 이름을 모두 읽지만, 이 문자를 담은 파일은 `$ref`로 가리킬 수 없다. 그 밖의 값은 `token-unsupported`, 형태는 맞는데 파일이 없으면 `resolver`다.
+- 범위는 필요할 때 하나씩 연다. 범위 밖 기능을 쓰는 데이터가 생기면 이 표와 `cli/src/tokens.ts`를 함께 고친다.
+
+### 해석 방법
+
+해석은 `cli/src/tokens.ts`가 하고, 결과는 `ValidSource`마다 한 번 계산해 캐시한다. 이 모듈은 진단을 만들지 않고 결과와 문제 목록을 돌려준다. 진단은 `cli/src/token-rules.ts`의 규칙이 만든다.
+
+1. 토큰 파일마다 토큰 목록을 만든다: 경로(`color.primary`), `$value`, 실효 `$type`, 파일, 포인터.
+2. Resolver의 set 소스를 파일 목록으로 펼친다. 토큰 파일은 `resolutionOrder`가 닿는 set·컨텍스트에 들어 있을 때만 "쓰인다"고 본다.
+3. 컨텍스트 조합은 `resolutionOrder`에 나오는 modifier의 컨텍스트 곱집합이다. modifier가 없으면 빈 조합 하나다.
+4. 조합마다 `resolutionOrder` 순으로 토큰을 경로 기준으로 덮어쓴다. 뒤에 온 것이 이긴다.
+5. 조합마다 별칭을 따라간다. 별칭만 있고 `$type`이 없는 토큰은 대상의 `$type`을 쓴다.
+6. 기본 컨텍스트는 각 modifier의 `default`로 이루어진 조합이다.
+
+한 위치(규칙·파일·포인터)는 조합이 몇 개든 진단 하나만 낸다. 메시지는 처음 실패한 조합(3의 순서)의 것이고, 그 조합을 뒤에 적는다(예: `token not found: {color.accent} (theme=dark)`). 검사한 모든 조합에서 같은 메시지로 실패했을 때만 조합을 적지 않는다. 조합마다 메시지가 다르면(한 조합에서는 대상이 없고 다른 조합에서는 `$type`이 다름) 처음 실패한 조합의 메시지만 남는다.
+
+### 바인딩 위치의 허용 타입
+
+| 바인딩 키 | 허용 `$type` |
+|---|---|
+| Paint·gradient stop·Effect `color` | `color` |
+| 치수 키(`width`, `height`, `minWidth` 등, `itemSpacing`, `counterAxisSpacing`, `padding*`, `cornerRadius`, `*Radius`, `strokeWeight`, `stroke*Weight`, `fontSize`, `letterSpacing`, `paragraphSpacing`, `paragraphIndent`, Effect `radius`·`spread`·`offsetX`·`offsetY`) | `dimension`, `number`(px로 읽음) |
+| `lineHeight` | `dimension`만. DTCG의 줄 높이 `number`는 배수라서 px로 읽으면 뜻이 바뀐다. |
+| `opacity` | `number` |
+| `fontFamily` | `fontFamily` |
+| `fontWeight` | `fontWeight`, `number` |
+| `fontStyle`, `characters`, `visible`, `componentProperties[n].boundVariables.value` | 없음. DTCG 2025.10에 문자열·불리언 타입이 없어 해석값의 뜻을 정할 수 없다. 스키마는 이 키를 허용하지만 `token-binding`이 오류로 막는다. DTCG가 타입을 더하면 규칙만 푼다. |
+
+### 원래 값과 해석값 비교
+
+- 원래 값은 바인딩 위치에 따라 정해진다. 노드 `width`·`height`는 `absoluteBoundingBox`, 모서리별 반지름은 `rectangleCornerRadii`, 모서리별 선 두께는 `individualStrokeWeights`, 텍스트 키는 `style`(`lineHeight`는 `lineHeightPx`, `styleOverrideTable` 항목은 없으면 노드 `style`), Effect `offsetX`·`offsetY`는 `offset`이다. 나머지는 같은 이름의 필드다(`cli/src/bindings.ts` `collectBindings`).
+- 원래 값이 데이터에 없으면 오류다. Figma 기본값으로 채워 비교하지 않는다.
+- 비교는 기본 컨텍스트에서만 한다. 다른 컨텍스트의 문제는 `token-binding`이 보고한다.
+- `color`: `colorSpace`가 `srgb`일 때만 비교한다. 채널 오차는 8비트 반올림 이내(`1/510`)다. 다른 색공간이나 `"none"` 성분은 비교할 수 없는 값으로 오류다.
+- `dimension`: `unit`이 `px`일 때만 비교한다. `rem`은 기준값이 정해지지 않아 오류다.
+- `number`: 그대로 비교한다. 숫자 허용 오차는 `1e-6`이다.
+- `fontFamily`: 배열이면 첫 항목과 비교한다.
+- `fontWeight`: 문자열은 DTCG Format 표의 숫자로 바꿔 비교한다.
+
 ## Figma와 다른 점
 
 | 필드 | Figma | 이 키트 | 이유 |
@@ -214,12 +262,31 @@ JSON Schema는 파일 하나만 본다. 아래는 파일 사이 규칙이라 CLI
 5. `INSTANCE.componentId`가 `components/`의 `COMPONENT` id다. 파일 루트 `COMPONENT`이거나 루트 `COMPONENT_SET`의 variant다. (`component-ref`)
 6. `INSTANCE.componentProperties`의 키와 타입이 메인 컴포넌트(variant면 그 `COMPONENT_SET`)의 `componentPropertyDefinitions`와 맞다. `VARIANT` 값은 `variantOptions` 안에 있다. 정의된 속성을 인스턴스가 생략하는 것은 오류가 아니다(생략은 기본값). (`component-props`)
 7. `overrides[].id`가 그 인스턴스 하위 트리의 노드다. 인스턴스 자신도 포함한다. (`override-id`)
-8. 모든 토큰 참조가 Resolver의 모든 컨텍스트 조합에서 해석된다. 참조한 토큰의 `$type`이 바인딩 위치와 맞는다(Paint `color` → `color`, 치수 필드 → `dimension` 또는 `number`, `fontFamily` → `fontFamily` 등).
-9. 바인딩된 필드의 원래 값이 Resolver 기본 컨텍스트의 해석값과 같다.
-10. 토큰의 `$value`가 그룹에서 상속된 `$type`에 맞다. DTCG 공식 스키마는 토큰 자신에 적힌 `$type`만 검사하고 그룹에서 상속된 `$type`은 검사하지 않는다.
+8. 모든 토큰 참조가 Resolver의 모든 컨텍스트 조합에서 해석된다. 참조한 토큰의 `$type`이 바인딩 위치와 맞는다(Paint `color` → `color`, 치수 필드 → `dimension` 또는 `number`, `fontFamily` → `fontFamily` 등). (`token-binding`)
+9. 바인딩된 필드의 원래 값이 Resolver 기본 컨텍스트의 해석값과 같다. (`token-value`)
+10. 토큰의 `$value`가 그룹에서 상속된 `$type`에 맞다. DTCG 공식 스키마는 토큰 자신에 적힌 `$type`만 검사하고 그룹에서 상속된 `$type`은 검사하지 않는다. (`token-type`)
 11. `characterStyleOverrides`의 길이가 `characters`의 UTF-16 길이 이하이고, 0이 아닌 값마다 `styleOverrideTable`에 키가 있다. (`text-style`)
 12. `imageRef` 파일이 `design/assets/`에 있다. 노드 `fills`·`strokes`와 `styleOverrideTable`의 `fills`를 본다. 경로는 대소문자까지 정확히 같아야 한다. (`image-ref`)
 13. 자식의 `absoluteBoundingBox`가 부모 밖으로 나가는 것은 오류가 아니다(Figma에서도 가능). 검사하지 않는다.
+
+8–10은 아래 규칙과 함께 `cli/src/token-rules.ts` `tokenRules`에 등록되어 있다. 규칙은 이 순서로 돌고, 한 문제는 한 규칙만 보고한다.
+
+| `rule` | 검사 |
+|---|---|
+| `token-unsupported` | "지원 범위" 밖 기능 |
+| `resolver` | 토큰 파일이 있는데 `tokens/resolver.json`이 없음(오류 위치는 `tokens/resolver.json`). `$ref` 파일이나 `#/sets/x`·`#/modifiers/x` 대상이 없음. set 순환. `resolutionOrder`에 같은 modifier가 두 번. modifier의 `default`가 없거나 `contexts`의 키가 아님. `resolutionOrder`가 닿지 않는 토큰 파일 |
+| `token-path` | 한 조합에서 같은 경로가 토큰이면서 다른 토큰의 상위 그룹 |
+| `token-type` (10) | 실효 `$type`이 없는데 `$value`가 별칭도 `{ "$ref": ... }` 객체도 아님. 상속된 `$type`으로 `$value`가 DTCG 값 모양에 맞지 않음(자신의 `$type`은 파일 스키마가 검사한다) |
+| `token-alias` | 별칭이 어떤 조합에서 해석되지 않음. 순환. 대상의 `$type`이 그 자리의 기대 타입과 다름 |
+| `token-binding` (8) | 바인딩 참조 자신의 대상이 어떤 조합에서 없음. 대상 `$type`이 바인딩 위치와 맞지 않음. DTCG 타입이 없는 바인딩 키. 순환, `$type` 없는 대상, 연쇄 중간의 깨진 토큰은 `token-alias`·`token-type`에 맡긴다 |
+| `token-value` (9) | 바인딩된 필드의 원래 값이 없음. 기본 컨텍스트의 해석값과 다름. 비교할 수 없는 해석값 |
+
+- `token-type`은 토큰 하나에 대해 Ajv 오류를 모두 보고한다. 파일 스키마 검사와 같다. 그룹에서 상속된 `$type`은 상속된 `$type`을 넣은 사본을 DTCG 토큰 검증기(`cli/src/schemas.ts` `validateDtcgToken`)로 검사한다. `$value`가 `{ "$ref": ... }` 객체인 토큰은 별칭처럼 `$type` 없음을 보고하지 않는다. `$extends`가 있는 그룹 아래 토큰은 실효 `$type`을 알 수 없어 검사하지 않는다. 두 경우 모두 `token-unsupported`가 원인을 보고한다.
+- `resolver`는 `resolutionOrder`가 닿지 않는 set·modifier의 오류(없는 `default` 포함)도 보고한다. 토큰 파일은 `resolutionOrder`가 닿아야 "쓰인다"고 본다. 따라갈 수 없는 소스나 `resolutionOrder` 항목(없는 파일·set·modifier, 지원하지 않는 `$ref`, 인라인 항목)이 하나라도 있으면 안 쓰인 파일 검사를 건너뛴다. 그 항목이 가리켰을 파일이 "안 쓰임"으로 다시 보고되지 않게 한다.
+- `token-alias`는 병합에서 가려진 정의까지 모두 검사한다. 순환은 멤버마다 보고한다. 깨진 토큰은 자신의 별칭이 깨진 자리에서만 보고한다.
+- `token-unsupported`·`resolver`·`token-path` 오류가 있으면 `token-alias`·`token-binding`·`token-value`는 돌지 않는다. 지원하지 않는 기능이 공급했을 토큰이 "없음"으로 다시 보고되는 것을 막는다. `token-type`은 파일 단위라 돈다.
+- `token-binding`·`token-value`는 해석 연쇄에 `token-type`이나 `token-alias`가 보고한 정의가 있는 바인딩을 건너뛴다.
+- 토큰 파일도 바인딩도 없으면 토큰 규칙은 아무것도 보고하지 않는다. 바인딩이 있는데 토큰 파일이 없으면 `token-binding`이 "미해석"으로 보고한다.
 
 ## 스키마 버전
 
