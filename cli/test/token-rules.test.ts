@@ -7,6 +7,9 @@ import {
   resolverRule,
   tokenAliasRule,
   tokenBindingRule,
+  tokenPathRule,
+  tokenRules,
+  tokenTypeRule,
   tokenUnsupportedRule,
   tokenValueRule,
 } from '../src/token-rules.js';
@@ -33,6 +36,25 @@ function variant2(dir: string, file: string, edit: (data: Json) => void): string
   writeFileSync(p, JSON.stringify(data));
   return dir;
 }
+
+test('token rules are registered as default rules', async () => {
+  const { rules } = await import('../src/validate.js');
+  for (const r of tokenRules) expect(rules).toContain(r);
+  expect(tokenRules).toEqual([
+    tokenUnsupportedRule,
+    resolverRule,
+    tokenPathRule,
+    tokenTypeRule,
+    tokenAliasRule,
+    tokenBindingRule,
+    tokenValueRule,
+  ]);
+});
+
+test('references and valid fixtures pass the default rules', () => {
+  expect(validateDesign(fixturePath('references')).diagnostics).toEqual([]);
+  expect(validateDesign(fixturePath('valid')).diagnostics).toEqual([]);
+});
 
 test('fixture passes every structure rule and every token rule', () => {
   expect(validateDesign(fixturePath('tokens')).diagnostics).toEqual([]);
