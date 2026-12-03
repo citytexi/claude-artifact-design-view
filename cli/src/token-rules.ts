@@ -34,8 +34,10 @@ export const tokenPathRule: ValidationRule = problemsOf('token-path');
 
 /**
  * 10. A token without its own $type gets the inherited one and is re-checked with the DTCG
- * token schema. A token with no $type anywhere is an error unless its value is an alias
- * (alias resolution decides its type).
+ * token schema. A token with no $type anywhere is an error unless its value is a reference
+ * (an alias or a `{ "$ref": ... }` object; resolution decides its type). Tokens below a group
+ * with `$extends` are skipped: their effective type is unknowable and `token-unsupported`
+ * reports the `$extends`.
  */
 export const tokenTypeRule: ValidationRule = (src: ValidSource) => {
   const out: Diagnostic[] = [];
@@ -48,10 +50,13 @@ export const tokenTypeRule: ValidationRule = (src: ValidSource) => {
 /** What `token-type` reports at one token. */
 function typeProblems(data: unknown, t: FlatToken): Diagnostic[] {
   const file = t.file;
-  const obj = lookup(data, t.pointer);
+  const path = lookupPath(data, t.pointer);
+  const obj = path[path.length - 1]!;
   if (typeof obj.$type === 'string') return [];
+  if (path.slice(0, -1).some((group) => '$extends' in group)) return [];
   if (t.type === undefined) {
-    return isAlias(t.value) ? [] : [{ file, pointer: t.pointer, message: 'token has no $type', rule: 'token-type' }];
+    const isRef = isAlias(t.value) || (isObj(t.value) && typeof t.value.$ref === 'string');
+    return isRef ? [] : [{ file, pointer: t.pointer, message: 'token has no $type', rule: 'token-type' }];
   }
   return validateDtcgToken({ ...obj, $type: t.type }).map((e) => ({
     file,
@@ -61,12 +66,13 @@ function typeProblems(data: unknown, t: FlatToken): Diagnostic[] {
   }));
 }
 
-function lookup(data: unknown, ptr: string): Record<string, unknown> {
-  let cur = data as Record<string, unknown>;
+/** The objects along a JSON Pointer, from the file root to its target. */
+function lookupPath(data: unknown, ptr: string): Array<Record<string, unknown>> {
+  const path = [data as Record<string, unknown>];
   for (const raw of ptr.split('/').slice(1)) {
-    cur = cur[raw.replace(/~1/g, '/').replace(/~0/g, '~')] as Record<string, unknown>;
+    path.push(path[path.length - 1]![raw.replace(/~1/g, '/').replace(/~0/g, '~')] as Record<string, unknown>);
   }
-  return cur;
+  return path;
 }
 
 /**

@@ -94,6 +94,36 @@ test('10. untyped alias token gets no token-type diagnostic', () => {
   expect(validateDesign(dir).diagnostics.filter((x) => x.rule === 'token-type')).toEqual([]);
 });
 
+test('P1: an untyped token whose $value is a $ref object is only token-unsupported', () => {
+  const dir = variant('type-ref', BASE, (d) => {
+    d.loose = { $value: { $ref: '#/space/sm/$value' } };
+  });
+  expect(validateDesign(dir).diagnostics.map(({ file, pointer, rule }) => ({ file, pointer, rule }))).toEqual([
+    { file: BASE, pointer: '/loose/$value', rule: 'token-unsupported' },
+  ]);
+});
+
+test('P1: a token with an inherited $type and a $ref object $value is only token-unsupported', () => {
+  const dir = variant('type-ref-inherited', BASE, (d) => {
+    d.space.ref = { $value: { $ref: '#/space/sm/$value' } };
+  });
+  expect(validateDesign(dir).diagnostics.map(({ file, pointer, rule }) => ({ file, pointer, rule }))).toEqual([
+    { file: BASE, pointer: '/space/ref/$value', rule: 'token-unsupported' },
+  ]);
+});
+
+test('P5: tokens below a group with $extends get no token-type diagnostic', () => {
+  const dir = variant('type-extends', BASE, (d) => {
+    d.ext = { $extends: '{space}', inner: { gap: { $value: { value: 1, unit: 'px' } } } };
+    d.space.$extends = '{size}';
+    d.space.bad = { $value: '12px' };
+  });
+  expect(validateDesign(dir).diagnostics.map(({ file, pointer, rule }) => ({ file, pointer, rule }))).toEqual([
+    { file: BASE, pointer: '/ext/$extends', rule: 'token-unsupported' },
+    { file: BASE, pointer: '/space/$extends', rule: 'token-unsupported' },
+  ]);
+});
+
 const RES = 'tokens/resolver.json';
 
 /** Diagnostics of one rule, reduced to where they point. */
