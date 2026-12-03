@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Design View</title>
+<style>
+  body { font: 14px/1.5 system-ui, sans-serif; margin: 2rem; color: #222; }
+  .notice { color: #888; }
+  dt { font-weight: 600; }
+  dd { margin: 0 0 0.5rem 0; }
+</style>
+</head>
+<body>
+<p class="notice">임시 뷰어 — #7에서 교체</p>
+<h1 id="name"></h1>
+<dl>
+  <dt>dataVersion</dt><dd id="data-version"></dd>
+  <dt>Pages</dt><dd><ul id="pages"></ul></dd>
+  <dt>Components</dt><dd id="components"></dd>
+  <dt>Token files</dt><dd id="tokens"></dd>
+  <dt>Assets</dt><dd id="assets"></dd>
+</dl>
+<!--DESIGN_DATA-->
+<script>
+  (function () {
+    var data = JSON.parse(document.getElementById('design-data').textContent);
+    function set(id, text) { document.getElementById(id).textContent = String(text); }
+    set('name', data.document.name);
+    set('data-version', data.dataVersion);
+    var list = document.getElementById('pages');
+    (data.document.pages || []).forEach(function (page) {
+      var li = document.createElement('li');
+      li.textContent = page.name + ': ' + (page.screens || []).length + ' screens';
+      list.appendChild(li);
+    });
+    set('components', Object.keys(data.components).length);
+    set('tokens', Object.keys(data.tokens).length);
+    set('assets', data.assets.length);
+  })();
+</script>
+</body>
+</html>

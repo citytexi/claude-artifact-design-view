@@ -1,0 +1,233 @@
+import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { expect, test } from 'vitest';
+import {
+  BuildError,
+  DEFAULT_LIMITS,
+  buildDesign,
+  buildPayload,
+  renderHtml,
+  type Limits,
+} from '../src/build.js';
+import { validateDesign } from '../src/validate.js';
+import { copyFixture, fixturePath, writeJson } from './helpers.js';
+
+const MiB = 1024 * 1024;
+
+function payloadOf(dir: string) {
+  return buildPayload(validateDesign(dir).source);
+}
+
+function scriptJson(html: string): string {
+  const m = html.match(/<script type="application\/json" id="design-data">([\s\S]*?)<\/script>/);
+  if (!m) throw new Error('no design-data script');
+  return m[1];
+}
+
+/** A fresh, empty sandbox under test/.tmp with a copy of the valid fixture at <sandbox>/design. */
+function sandbox(name: string): { root: string; design: string; out: string } {
+  const design = copyFixture('valid', `${name}/design`);
+  const root = dirname(design);
+  for (const e of readdirSync(root)) if (e !== 'design') rmSync(join(root, e), { recursive: true });
+  return { root, design, out: join(root, 'out') };
+}
+
+test('DEFAULT_LIMITS match publish limits', () => {
+  expect(DEFAULT_LIMITS).toEqual({
+    htmlBytes: 16 * MiB,
+    assetBytes: 32 * MiB,
+    fileCount: 256,
+    totalBytes: 64 * MiB,
+  });
+});
+
+test('payload shape from valid fixture', () => {
+  const p = payloadOf(fixturePath('valid'));
+  expect(Object.keys(p).sort()).toEqual(
+    ['assets', 'components', 'dataVersion', 'document', 'resolver', 'screens', 'tokens'],
+  );
+  expect(Object.keys(p.screens)).toEqual(['home']);
+  expect(Object.keys(p.components)).toEqual(['button']);
+  expect(Object.keys(p.tokens)).toEqual(['base.tokens.json']);
+  expect((p.document as { name: string }).name).toBe('Fixture');
+  expect((p.resolver as { version: string }).version).toBe('2025.10');
+  expect(p.assets).toEqual(['img/dot.png']);
+  expect(p.dataVersion).toMatch(/^[0-9a-f]{12}$/);
+});
+
+test('resolver is null when absent', () => {
+  const dir = copyFixture('valid', 'build-no-resolver');
+  rmSync(join(dir, 'tokens/resolver.json'));
+  expect(payloadOf(dir).resolver).toBeNull();
+});
+
+test('dataVersion stable, changes with asset bytes, ignores hidden files', () => {
+  const base = payloadOf(fixturePath('valid')).dataVersion;
+  expect(payloadOf(fixturePath('valid')).dataVersion).toBe(base);
+
+  const changed = copyFixture('valid', 'build-dv-bytes');
+  writeFileSync(join(changed, 'assets/img/dot.png'), Buffer.from([1, 2, 3]));
+  expect(payloadOf(changed).dataVersion).not.toBe(base);
+
+  const hidden = copyFixture('valid', 'build-dv-hidden');
+  writeFileSync(join(hidden, 'assets/img/.DS_Store'), 'x');
+  writeFileSync(join(hidden, '.DS_Store'), 'x');
+  const p = payloadOf(hidden);
+  expect(p.assets).toEqual(['img/dot.png']);
+  expect(p.dataVersion).toBe(base);
+});
+
+test('dataVersion changes with asset path', () => {
+  const base = payloadOf(fixturePath('valid')).dataVersion;
+  const dir = copyFixture('valid', 'build-dv-path');
+  mkdirSync(join(dir, 'assets/pic'));
+  writeFileSync(join(dir, 'assets/pic/dot.png'), readFileSync(join(dir, 'assets/img/dot.png')));
+  rmSync(join(dir, 'assets/img'), { recursive: true });
+  const p = payloadOf(dir);
+  expect(p.assets).toEqual(['pic/dot.png']);
+  expect(p.dataVersion).not.toBe(base);
+});
+
+test('html escapes < and round-trips', () => {
+  const dir = copyFixture('valid', 'build-escape');
+  writeJson(dir, 'document.json', {
+    schemaVersion: 1,
+    name: 'a</script><b>',
+    pages: [{ id: '0:1', name: 'Page 1', screens: ['home'] }],
+  });
+  const p = payloadOf(dir);
+  const html = renderHtml('<body><!--DESIGN_DATA--></body>', p);
+  expect(html).not.toContain('</script><b>');
+  const json = scriptJson(html);
+  expect(json).not.toContain('<');
+  const parsed = JSON.parse(json);
+  expect(parsed.document.name).toBe('a</script><b>');
+  expect(parsed).toEqual(JSON.parse(JSON.stringify(p)));
+});
+
+test('template must contain exactly one placeholder', () => {
+  const p = payloadOf(fixturePath('valid'));
+  expect(() => renderHtml('<body></body>', p)).toThrow(BuildError);
+  expect(() => renderHtml('<!--DESIGN_DATA--><!--DESIGN_DATA-->', p)).toThrow(BuildError);
+});
+
+test('default template has exactly one placeholder and no external resources', () => {
+  const tpl = readFileSync(new URL('../templates/viewer.html', import.meta.url), 'utf8');
+  expect(tpl.split('<!--DESIGN_DATA-->').length).toBe(2);
+  expect(tpl).toContain('임시 뷰어 — #7에서 교체');
+  expect(tpl).not.toMatch(/\b(src|href)=/);
+  expect(tpl).not.toContain('innerHTML');
+});
+
+test('two builds are byte-identical', () => {
+  const { design, out } = sandbox('build-twice');
+  expect(buildDesign(design, { outDir: out }).diagnostics).toEqual([]);
+  const first = readFileSync(join(out, 'index.html'));
+  expect(buildDesign(design, { outDir: out }).diagnostics).toEqual([]);
+  expect(readFileSync(join(out, 'index.html')).equals(first)).toBe(true);
+});
+
+test('writes index.html and assets, keeps other files in out', () => {
+  const { design, out } = sandbox('build-write');
+  mkdirSync(join(out, 'assets'), { recursive: true });
+  writeFileSync(join(out, 'keep.txt'), 'keep');
+  writeFileSync(join(out, 'assets/old.png'), 'old');
+  writeFileSync(join(out, 'index.html'), 'old');
+
+  const { diagnostics, payload } = buildDesign(design, { outDir: out });
+  expect(diagnostics).toEqual([]);
+  expect(payload?.assets).toEqual(['img/dot.png']);
+
+  expect(readFileSync(join(out, 'keep.txt'), 'utf8')).toBe('keep');
+  expect(existsSync(join(out, 'assets/old.png'))).toBe(false);
+  expect(readFileSync(join(out, 'assets/img/dot.png')).equals(
+    readFileSync(join(design, 'assets/img/dot.png')),
+  )).toBe(true);
+  const html = readFileSync(join(out, 'index.html'), 'utf8');
+  expect(JSON.parse(scriptJson(html)).dataVersion).toBe(payload?.dataVersion);
+});
+
+test('each limit fails with limit diagnostic and writes nothing', () => {
+  const cases: [Partial<Limits>, string, RegExp][] = [
+    [{ htmlBytes: 10 }, 'index.html', /^exceeds 10 B publish limit \(\d+ bytes\)$/],
+    [{ assetBytes: 10 }, 'assets/img/dot.png', /^exceeds 10 B publish limit \(\d+ bytes\)$/],
+    [{ fileCount: 1 }, '', /^dist has 2 files, publish limit is 1$/],
+    [{ totalBytes: 10 }, '', /^dist total \d+ bytes exceeds 10 B publish limit$/],
+  ];
+  for (const [i, [lim, file, message]] of cases.entries()) {
+    const { design, out } = sandbox(`build-limit-${i}`);
+    const { diagnostics, payload } = buildDesign(design, {
+      outDir: out,
+      limits: { ...DEFAULT_LIMITS, ...lim },
+    });
+    expect(payload).toBeUndefined();
+    expect(diagnostics).toHaveLength(1);
+    expect(diagnostics[0]).toMatchObject({ file, pointer: '', rule: 'limit' });
+    expect(diagnostics[0].message).toMatch(message);
+    expect(existsSync(out)).toBe(false);
+  }
+});
+
+test('limit message uses MiB for whole-MiB limits', () => {
+  const big = sandbox('build-limit-mib');
+  writeFileSync(join(big.design, 'assets/img/big.bin'), Buffer.alloc(2 * MiB + 1));
+  const r = buildDesign(big.design, { outDir: big.out, limits: { ...DEFAULT_LIMITS, assetBytes: 2 * MiB } });
+  expect(r.diagnostics).toEqual([
+    {
+      file: 'assets/img/big.bin',
+      pointer: '',
+      rule: 'limit',
+      message: `exceeds 2 MiB publish limit (${2 * MiB + 1} bytes)`,
+    },
+  ]);
+});
+
+test('invalid design writes nothing', () => {
+  const { design, out } = sandbox('build-invalid');
+  const p = join(design, 'screens/home.json');
+  const data = JSON.parse(readFileSync(p, 'utf8'));
+  data.rotation = 5;
+  writeFileSync(p, JSON.stringify(data));
+  mkdirSync(out);
+  writeFileSync(join(out, 'index.html'), 'old');
+
+  const { diagnostics, payload } = buildDesign(design, { outDir: out });
+  expect(payload).toBeUndefined();
+  expect(diagnostics.some((d) => d.pointer === '/rotation')).toBe(true);
+  expect(readdirSync(out)).toEqual(['index.html']);
+  expect(readFileSync(join(out, 'index.html'), 'utf8')).toBe('old');
+});
+
+test('out equal to or inside design dir throws BuildError', () => {
+  const { design } = sandbox('build-out-inside');
+  expect(() => buildDesign(design, { outDir: design })).toThrow(BuildError);
+  expect(() => buildDesign(design, { outDir: join(design, 'dist') })).toThrow(BuildError);
+  expect(() => buildDesign(design, { outDir: join(design, 'assets', '..') })).toThrow(BuildError);
+  expect(existsSync(join(design, 'dist'))).toBe(false);
+  expect(existsSync(join(design, 'index.html'))).toBe(false);
+});
+
+test('sibling dir sharing a name prefix is not inside design dir', () => {
+  const { root, design } = sandbox('build-out-prefix');
+  const out = `${design}-out`;
+  expect(buildDesign(design, { outDir: out }).diagnostics).toEqual([]);
+  expect(existsSync(join(root, 'design-out', 'index.html'))).toBe(true);
+});
+
+test('out as parent of design dir only replaces index.html and assets', () => {
+  const { root, design } = sandbox('build-out-parent');
+  expect(buildDesign(design, { outDir: root }).diagnostics).toEqual([]);
+  expect(readdirSync(root).sort()).toEqual(['assets', 'design', 'index.html']);
+  expect(validateDesign(design).diagnostics).toEqual([]);
+  expect(existsSync(join(design, 'assets/img/dot.png'))).toBe(true);
+});
+
+test('custom templatePath is used', () => {
+  const { root, design, out } = sandbox('build-template');
+  const tpl = join(root, 'tpl.html');
+  writeFileSync(tpl, 'X<!--DESIGN_DATA-->Y');
+  expect(buildDesign(design, { outDir: out, templatePath: tpl }).diagnostics).toEqual([]);
+  const html = readFileSync(join(out, 'index.html'), 'utf8');
+  expect(html.startsWith('X<script')).toBe(true);
+  expect(html.endsWith('</script>Y')).toBe(true);
+});
