@@ -108,6 +108,10 @@ function valueAt(data: unknown, pointer: string): unknown {
 
 export function cleanErrors(errors: ErrorObject[], data: unknown): { pointer: string; message: string }[] {
   // 1. `if` errors only restate a failed `then`; the real cause is reported under the `then` path.
+  //    The spec keeps an `if` error only when no real cause sits under the same path. Under Ajv
+  //    `allErrors` that never happens: a failing `then`/`else` always reports its own errors at the same
+  //    instance path or deeper (even `then: false` reports "boolean schema is false" at the same
+  //    path), so dropping every `if` error is equivalent and never hides the cause.
   const kept = errors.filter((e) => e.keyword !== 'if');
 
   // 2. allOf/anyOf/oneOf wrappers are dropped only when another error exists at the same path.

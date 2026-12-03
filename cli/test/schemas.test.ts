@@ -1,6 +1,7 @@
 import { relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import type { ErrorObject } from 'ajv';
+import { Ajv2020 } from 'ajv/dist/2020.js';
 import { expect, test } from 'vitest';
 import { cleanErrors, createSchemaValidator } from '../src/schemas.js';
 
@@ -179,4 +180,16 @@ test('oneOf matching no branch is dropped beside its branch errors', () => {
     {},
   );
   expect(d).toEqual([{ pointer: '/a', message: 'must be string' }]);
+});
+
+test('dropping the if error keeps the failed then cause at the same path (then: false)', () => {
+  const ajv = new Ajv2020({ allErrors: true, strictTypes: false });
+  const fn = ajv.compile({ properties: { x: { if: { type: 'number' }, then: false } } });
+  expect(fn({ x: 1 })).toBe(false);
+  const errors = fn.errors ?? [];
+  expect(errors.map((e) => [e.keyword, e.instancePath])).toEqual([
+    ['false schema', '/x'],
+    ['if', '/x'],
+  ]);
+  expect(cleanErrors(errors, { x: 1 })).toEqual([{ pointer: '/x', message: 'boolean schema is false' }]);
 });
