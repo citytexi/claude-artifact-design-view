@@ -16,6 +16,7 @@
   },
   "scripts": {
     "build": "node scripts/copy-schema.mjs && tsc",
+    "prepack": "npm run build",
     "test": "npm run build && vitest run"
   },
   "dependencies": {
