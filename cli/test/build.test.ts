@@ -1,4 +1,4 @@
-import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { expect, test } from 'vitest';
 import {
@@ -205,6 +205,37 @@ test('out equal to or inside design dir throws BuildError', () => {
   expect(() => buildDesign(design, { outDir: join(design, 'assets', '..') })).toThrow(BuildError);
   expect(existsSync(join(design, 'dist'))).toBe(false);
   expect(existsSync(join(design, 'index.html'))).toBe(false);
+});
+
+test('design dir inside out/assets or out/index.html throws BuildError and deletes nothing', () => {
+  for (const [i, rel] of ['assets', 'assets/nested/design', 'index.html', 'index.html/design'].entries()) {
+    const root = dirname(copyFixture('valid', `build-out-target-${i}/x`));
+    rmSync(root, { recursive: true });
+    const design = copyFixture('valid', `build-out-target-${i}/${rel}`);
+    expect(() => buildDesign(design, { outDir: root })).toThrow(BuildError);
+    expect(validateDesign(design).diagnostics).toEqual([]);
+  }
+});
+
+test('symlinked out pointing at design dir throws BuildError and deletes nothing', () => {
+  const { root, design } = sandbox('build-out-symlink');
+  const link = join(root, 'link');
+  symlinkSync(design, link, 'dir');
+  expect(() => buildDesign(design, { outDir: link })).toThrow(BuildError);
+  expect(() => buildDesign(design, { outDir: join(link, 'dist') })).toThrow(BuildError);
+  expect(() => buildDesign(link, { outDir: design })).toThrow(BuildError);
+  expect(existsSync(join(design, 'assets/img/dot.png'))).toBe(true);
+  expect(existsSync(join(design, 'index.html'))).toBe(false);
+  expect(existsSync(join(design, 'dist'))).toBe(false);
+});
+
+test('symlinked design dir inside out/assets throws BuildError', () => {
+  const { root, design } = sandbox('build-out-symlink-assets');
+  const out = join(root, 'out');
+  mkdirSync(out);
+  symlinkSync(join(root, 'design'), join(out, 'assets'), 'dir');
+  expect(() => buildDesign(join(out, 'assets'), { outDir: out })).toThrow(BuildError);
+  expect(existsSync(join(design, 'assets/img/dot.png'))).toBe(true);
 });
 
 test('sibling dir sharing a name prefix is not inside design dir', () => {

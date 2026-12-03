@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
-import { copyFileSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
+import { copyFileSync, existsSync, mkdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
+import { basename, dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { canonicalJson } from './canonical.js';
 import type { Diagnostic } from './diagnostics.js';
 import type { DesignSource } from './load.js';
@@ -121,15 +121,40 @@ function isSameOrInside(child: string, parent: string): boolean {
   return rel === '' || (rel !== '..' && !rel.startsWith(`..${sep}`) && !isAbsolute(rel));
 }
 
+/** Real path of `p`; a missing tail is resolved against its nearest existing ancestor. */
+function realPath(p: string): string {
+  const tail: string[] = [];
+  let cur = resolve(p);
+  while (!existsSync(cur)) {
+    const parent = dirname(cur);
+    if (parent === cur) break;
+    tail.unshift(basename(cur));
+    cur = parent;
+  }
+  return join(realpathSync(cur), ...tail);
+}
+
+/** Refuses output locations whose write or removal would touch the design source. */
+function guardOutDir(designDir: string, outDir: string, outArg: string): void {
+  const design = realPath(designDir);
+  const out = realPath(outDir);
+  if (isSameOrInside(out, design)) {
+    throw new BuildError(`output directory must not be the design directory or inside it: ${outArg}`);
+  }
+  for (const name of ['index.html', 'assets']) {
+    if (isSameOrInside(design, realPath(join(outDir, name)))) {
+      throw new BuildError(`design directory must not be inside the output ${name}: ${outArg}`);
+    }
+  }
+}
+
 export function buildDesign(
   dir: string,
   opts: { outDir: string; limits?: Limits; templatePath?: string },
 ): { diagnostics: Diagnostic[]; payload?: Payload } {
   const designDir = resolve(dir);
   const outDir = resolve(opts.outDir);
-  if (isSameOrInside(outDir, designDir)) {
-    throw new BuildError(`output directory must not be the design directory or inside it: ${opts.outDir}`);
-  }
+  guardOutDir(designDir, outDir, opts.outDir);
 
   const { source, diagnostics } = validateDesign(designDir);
   if (diagnostics.length > 0) return { diagnostics };
