@@ -1,0 +1,5 @@
+# impeccable 스킬이 실행 중에 만드는 파일
+.claude/skills/impeccable/scripts/bin/
+**/.impeccable/hook.cache.json
+.impeccable/live/
+.impeccable/history/
