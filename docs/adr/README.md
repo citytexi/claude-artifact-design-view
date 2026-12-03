@@ -21,6 +21,7 @@
 | [0011](0011-kit-as-npm-cli.md) | 키트를 npm 패키지(CLI)로 배포 | accepted | 2026-12-03 | |
 | [0012](0012-verification-gallery-tests-preview.md) | 확인 구조는 검증 갤러리 + 자동 테스트 + 미리보기 | accepted | 2026-12-03 | |
 | [0013](0013-schema-v1-scope.md) | 스키마 1차 범위는 닫힌 필드, 제한된 노드 타입, 정수 버전 | accepted | 2026-12-03 | |
+| [0014](0014-cli-typescript-ajv-vitest.md) | CLI는 TypeScript + Ajv + Vitest, 루트 npm workspaces | accepted | 2026-12-03 | |
 
 ## 작성 가이드
 

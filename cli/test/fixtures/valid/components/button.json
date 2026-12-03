@@ -1,0 +1,7 @@
+{
+  "id": "2:1",
+  "name": "Button",
+  "type": "COMPONENT",
+  "absoluteBoundingBox": { "x": 0, "y": 0, "width": 120, "height": 40 },
+  "children": []
+}

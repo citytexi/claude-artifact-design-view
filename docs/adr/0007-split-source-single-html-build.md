@@ -6,7 +6,7 @@ date: 2026-12-03
 deciders: claude-artifact-design-view
 supersedes:
 superseded_by:
-related_adr: [ADR-0001, ADR-0005, ADR-0010, ADR-0011]
+related_adr: [ADR-0001, ADR-0005, ADR-0010, ADR-0011, ADR-0014]
 related_spec: docs/superpowers/specs/2026-12-03-design-view-kit-design.md (3, 4.7)
 related_architecture: [build-and-publish, repository-structure]
 tags: [adr, build]
@@ -20,10 +20,13 @@ tags: [adr, build]
 ## 결정
 원본은 `design/` 아래 파일로 나누고, `build`가 데이터를 뷰어 HTML 한 장에 넣는다.
 
-- `build` 순서: 스키마 검증 → 토큰 참조 검사 → 데이터를 `<script type="application/json">`로 뷰어에 넣어 `dist/index.html` 생성. JSON 안의 `<`는 `<`로 바꾼다.
+- `build` 순서: 스키마 검증 → 토큰 참조 검사 → 데이터를 `<script type="application/json">`로 뷰어에 넣어 `dist/index.html` 생성. JSON 안의 `<`는 `\u003c`로 바꾼다.
 - 이미지·폰트는 `dist/assets/`에 별도 파일로 복사하고, `dist/`를 여러 파일 아티팩트로 게시한다.
 - 빌드 결과에 데이터 해시(`dataVersion`)를 넣는다(ADR-0006).
-- 게시 한도(HTML 16 MiB, 파일당 32 MiB)를 넘으면 빌드에서 명확한 오류로 실패한다.
+- 여러 파일 아티팩트 게시 한 번의 한도(HTML 16 MiB, 자산 파일당 32 MiB, 파일 256개, 전체 64 MiB)를 넘으면 빌드에서 명확한 오류로 실패하고 아무것도 쓰지 않는다.
+- 출력 폴더는 빌드가 지우고 다시 쓰는 곳이므로 사용자 파일을 지키는 장치를 둔다.
+  - 출력 폴더가 `design/` 자신이거나 그 안이면, 또는 `design/`이 출력의 `index.html`·`assets/` 안에 있으면 거부한다. 비교는 심볼릭 링크와 대소문자를 정규화한 실제 경로로 한다.
+  - 빌드는 출력 폴더에 소유 표시 파일 `.design-view-build`를 남긴다. 이 표시가 없는데 `index.html`이나 `assets/`가 이미 있으면 덮어쓰지 않고 멈춘다. 표시가 일반 파일이 아니면(심볼릭 링크, 디렉토리) 역시 멈춘다.
 
 ## 대안
 - **여러 파일 아티팩트에서 실행 중 JSON 불러오기** — 데이터와 뷰어를 따로 바꿀 수 있다. 그러나 로컬 `file://`에서 `fetch`가 실패한다.
@@ -43,8 +46,11 @@ tags: [adr, build]
 **트레이드오프**
 
 - 데이터를 바꾸면 다시 빌드하고 게시해야 한다.
+- 다른 도구로 만든 `dist/`에 처음 빌드하려면 사용자가 기존 `index.html`·`assets/`를 직접 지워야 한다.
+- 쓰기는 원자적이지 않다. 빌드가 중간에 실패하면 소유 표시 없는 출력이 남아 다음 빌드가 멈추므로, 그 출력을 지우고 다시 빌드한다.
 
 **위험·방어**
 
 - JSON을 `<script>`에 넣을 때 `</script>`로 끊기지 않도록 `<`를 이스케이프한다.
 - 한도 초과는 게시 단계가 아니라 빌드 단계에서 잡는다.
+- `--out .`처럼 사용자 폴더를 출력으로 잘못 지정해도 소유 표시가 없으면 기존 `index.html`·`assets/`를 지우지 않는다.

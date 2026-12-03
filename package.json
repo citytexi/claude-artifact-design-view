@@ -1,0 +1,9 @@
+{
+  "name": "claude-artifact-design-view",
+  "private": true,
+  "workspaces": ["cli"],
+  "scripts": {
+    "build": "npm run build -w cli",
+    "test": "npm test -w cli"
+  }
+}

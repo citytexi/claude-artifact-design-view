@@ -3,3 +3,12 @@
 **/.impeccable/hook.cache.json
 .impeccable/live/
 .impeccable/history/
+
+# 의존성·빌드 산출물
+node_modules/
+cli/dist/
+cli/schema/
+cli/test/.tmp/
+
+# 컨트롤러 작업 공간 (커밋 금지)
+.superpowers/
