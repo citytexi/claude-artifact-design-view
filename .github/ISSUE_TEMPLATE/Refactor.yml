@@ -7,6 +7,21 @@ body:
     attributes:
       value: |
         리팩토링 제안을 위한 이슈입니다.
+  - type: dropdown
+    id: area
+    attributes:
+      label: 영역
+      description: 어느 영역에 해당하나요?
+      multiple: true
+      options:
+        - 캔버스 (줌·팬·스크롤·그리드·선택)
+        - 레이어 패널 (트리·검색·표시/숨김)
+        - 인스펙트 패널 (속성·스타일·치수·간격·코드 보기)
+        - 아티팩트 렌더링 (임베드·iframe·샌드박스·통신)
+        - 디자인 데이터 (Claude Design 산출물 로딩·파싱·모델)
+        - 공통 (빌드·설정·유틸·문서)
+    validations:
+      required: true
   - type: textarea
     id: whats-problem
     attributes:
@@ -27,7 +42,7 @@ body:
     id: whats-the-goal
     attributes:
       label: 얻을 수 있는 이점은 무엇인가요?
-      description: 리팩토링을 통해 얻을 수 있는 이점을 작성해주세요.
+      description: 리팩토링을 통해 얻을 수 있는 이점을 작성해주세요. (성능, 확장성, 재사용 등)
       placeholder: 이점에 대해 작성해주세요!
     validations:
       required: true
@@ -35,7 +50,7 @@ body:
     id: affected-modules
     attributes:
       label: 영향 범위
-      description: 변경이 예상되는 스킬/파일을 적어주세요.
+      description: 변경이 예상되는 모듈/파일과 바뀔 수 있는 화면 동작을 적어주세요.
       placeholder: |
         - 
         -

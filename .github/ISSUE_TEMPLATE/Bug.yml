@@ -1,5 +1,5 @@
 name: 버그 이슈
-description: 발생한 버그 또는 문제를 제보합니다.
+description: 뷰어에서 발생한 버그 또는 문제를 제보합니다.
 title: "[Bug]: "
 labels: ["버그"]
 body:
@@ -7,19 +7,34 @@ body:
     attributes:
       value: |
         버그 제보를 해주세요.
+  - type: dropdown
+    id: area
+    attributes:
+      label: 영역
+      description: 어느 영역에 해당하나요?
+      multiple: true
+      options:
+        - 캔버스 (줌·팬·스크롤·그리드·선택)
+        - 레이어 패널 (트리·검색·표시/숨김)
+        - 인스펙트 패널 (속성·스타일·치수·간격·코드 보기)
+        - 아티팩트 렌더링 (임베드·iframe·샌드박스·통신)
+        - 디자인 데이터 (Claude Design 산출물 로딩·파싱·모델)
+        - 공통 (빌드·설정·유틸·문서)
+    validations:
+      required: true
   - type: textarea
     id: summary
     attributes:
       label: 요약
       description: 발생 중인 현상을 한 줄로 요약해주세요.
-      placeholder: 예) 와이어프레임 스킬 실행 시 화면 목록이 비어 있음
+      placeholder: 예) 캔버스를 200% 이상 확대하면 아티팩트 iframe 위치가 어긋남
     validations:
       required: true
   - type: textarea
     id: history
     attributes:
       label: 재현 절차
-      description: 어떤 스킬을 어떤 입력으로 실행했는지 시간순으로 기술해주세요.
+      description: 어떤 디자인/아티팩트를 열고 어떤 조작을 했는지 시간순으로 기술해주세요.
       placeholder: |
         1. 
         2. 
@@ -38,18 +53,19 @@ body:
     id: environment
     attributes:
       label: 실행 환경
-      description: 실행한 도구, 모델, 스킬 버전 등 재현 환경 정보를 적어주세요.
+      description: 재현 환경 정보를 적어주세요.
       value: |
-        - 실행 도구 (Claude Code, Codex 등)와 버전:
-        - 모델:
-        - 스킬 이름과 버전(커밋):
+        - 브라우저와 버전:
         - OS:
+        - 화면 크기 / 배율(devicePixelRatio):
+        - 사용한 디자인 또는 아티팩트 (링크, 파일):
+        - 커밋 또는 버전:
     validations:
       required: true
   - type: textarea
     id: additional
     attributes:
       label: 추가 설명
-      description: 실제 산출물, 스크린샷, 로그, 기타 참고 정보를 첨부해주세요.
+      description: 스크린샷, 녹화, 콘솔 로그, 기타 참고 정보를 첨부해주세요.
     validations:
       required: false
