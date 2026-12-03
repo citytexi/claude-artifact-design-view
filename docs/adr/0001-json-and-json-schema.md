@@ -6,9 +6,9 @@ date: 2026-12-03
 deciders: claude-artifact-design-view
 supersedes:
 superseded_by:
-related_adr: [ADR-0002, ADR-0003, ADR-0004]
+related_adr: [ADR-0002, ADR-0003, ADR-0004, ADR-0013]
 related_spec: docs/superpowers/specs/2026-12-03-design-view-kit-design.md (4.1)
-related_architecture: [data-contract]
+related_architecture: [data-contract, data-schema]
 tags: [adr, data, schema]
 ---
 

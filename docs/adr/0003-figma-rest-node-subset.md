@@ -6,9 +6,9 @@ date: 2026-12-03
 deciders: claude-artifact-design-view
 supersedes:
 superseded_by:
-related_adr: [ADR-0001, ADR-0002, ADR-0004, ADR-0008, ADR-0009]
+related_adr: [ADR-0001, ADR-0002, ADR-0004, ADR-0008, ADR-0009, ADR-0013]
 related_spec: docs/superpowers/specs/2026-12-03-design-view-kit-design.md (4.3)
-related_architecture: [data-contract]
+related_architecture: [data-contract, data-schema]
 tags: [adr, data, schema, figma]
 ---
 
@@ -23,7 +23,7 @@ Figma 가져오기가 우선 출처다(ADR-0002). 저장 스키마의 필드 이
 - 노드 필드: `type`, `absoluteBoundingBox`, `layoutMode`, `itemSpacing`, `padding*`, `fills`, `strokes`, `effects`, `style`, `boundVariables`, `componentProperties` 등.
 - 토큰 참조는 `boundVariables` 자리에 Figma 변수 ID 대신 DTCG 경로(`{color.primary}`)를 둔다. 토큰 원본이 DTCG 파일이기 때문이다(ADR-0004).
 - 프로토타입 흐름도 Figma 구조를 따른다: 노드의 `interactions`(트리거 + 액션 `NAVIGATE`·`BACK`·`OVERLAY` 등 + 전환)와 페이지의 `flowStartingPoints`.
-- 1차로 지원할 노드 타입 범위는 스키마 명세에서 정한다. 지원하지 않는 타입은 검증에서 오류로 알린다.
+- 1차로 지원할 노드 타입 범위는 ADR-0013과 스키마 명세에서 정한다. 지원하지 않는 타입은 검증에서 오류로 알린다.
 
 ## 대안
 - **자체 노드 모델** — 뷰어에 맞게 단순하게 만들 수 있다. 그러나 Figma에서 가져올 때마다 이름과 의미를 옮기는 변환이 생기고, 그 변환이 값을 바꿀 수 있다.

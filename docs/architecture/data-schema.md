@@ -5,7 +5,7 @@ category: architecture
 status: living
 verified:
 related_spec: docs/superpowers/specs/2026-12-03-design-view-kit-design.md (4.1–4.4, 4.8, 7)
-related_adr: [ADR-0001, ADR-0003, ADR-0004, ADR-0008]
+related_adr: [ADR-0001, ADR-0003, ADR-0004, ADR-0008, ADR-0013]
 related_architecture: [data-contract]
 related_code: schema/node.schema.json, schema/screen.schema.json, schema/component.schema.json, schema/document.schema.json, schema/vendor/dtcg/
 tags: [architecture, data, schema]
