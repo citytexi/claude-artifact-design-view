@@ -22,11 +22,7 @@ export const tokenTypeRule: ValidationRule = (src: ValidSource) => {
         }
         continue;
       }
-      // A oneOf value (object or alias string) fails in every branch at one pointer; report one.
-      const seen = new Set<string>();
       for (const e of validateDtcgToken({ ...obj, $type: t.type })) {
-        if (seen.has(e.pointer)) continue;
-        seen.add(e.pointer);
         out.push({ file, pointer: t.pointer + e.pointer, message: e.message, rule: 'token-type' });
       }
     }

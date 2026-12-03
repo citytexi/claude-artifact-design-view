@@ -26,9 +26,16 @@ test('10. inherited $type: invalid value under inherited type is reported', () =
   const dir = variant('type-bad', BASE, (d) => {
     d.space.sm.$value = '12px';
   });
-  const out = validateDesign(dir).diagnostics.filter((x) => x.rule === 'token-type');
-  expect(out).toHaveLength(1);
-  expect(out[0]).toMatchObject({ file: BASE, pointer: '/space/sm/$value', rule: 'token-type' });
+  const out = validateDesign(dir).diagnostics;
+  expect(out).toEqual([
+    { file: BASE, pointer: '/space/sm/$value', message: 'must be object', rule: 'token-type' },
+    {
+      file: BASE,
+      pointer: '/space/sm/$value',
+      message: 'must match pattern "^\\{[^${}.][^{}.]*(\\.[^${}.][^{}.]*)*\\}$"',
+      rule: 'token-type',
+    },
+  ]);
 });
 
 test('10. token with no $type anywhere and a non-alias value', () => {
