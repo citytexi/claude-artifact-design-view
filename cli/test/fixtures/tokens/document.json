@@ -1,0 +1,5 @@
+{
+  "schemaVersion": 1,
+  "name": "Tokens",
+  "pages": [{ "id": "0:1", "name": "Main", "screens": ["home"] }]
+}

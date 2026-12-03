@@ -1,0 +1,54 @@
+{
+  "space": {
+    "$type": "dimension",
+    "sm": { "$value": { "value": 8, "unit": "px" } },
+    "md": { "$value": { "value": 16, "unit": "px" } },
+    "none": { "$value": { "value": 0, "unit": "px" } }
+  },
+  "size": {
+    "$type": "dimension",
+    "screen": { "$value": { "value": 375, "unit": "px" } }
+  },
+  "radius": {
+    "$type": "dimension",
+    "card": { "$value": { "value": 12, "unit": "px" } },
+    "tip": { "$value": { "value": 4, "unit": "px" } }
+  },
+  "stroke": {
+    "$type": "dimension",
+    "thin": { "$value": { "value": 2, "unit": "px" } }
+  },
+  "opacity": {
+    "$type": "number",
+    "muted": { "$value": 0.5 }
+  },
+  "font": {
+    "family": { "body": { "$type": "fontFamily", "$value": "Inter" } },
+    "weight": { "semi-bold": { "$type": "fontWeight", "$value": "semi-bold" } },
+    "size": {
+      "$type": "dimension",
+      "body": { "$value": { "value": 16, "unit": "px" } },
+      "large": { "$value": { "value": 20, "unit": "px" } }
+    },
+    "lineHeight": {
+      "$type": "dimension",
+      "body": { "$value": { "value": 24, "unit": "px" } }
+    }
+  },
+  "color": {
+    "$type": "color",
+    "surface": { "$value": "{color.brand}" }
+  },
+  "elevation": {
+    "card": {
+      "$type": "shadow",
+      "$value": {
+        "color": "{color.shadow}",
+        "offsetX": { "value": 0, "unit": "px" },
+        "offsetY": { "value": 4, "unit": "px" },
+        "blur": { "value": 8, "unit": "px" },
+        "spread": { "value": 0, "unit": "px" }
+      }
+    }
+  }
+}
