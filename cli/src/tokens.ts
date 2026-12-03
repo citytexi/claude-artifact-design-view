@@ -186,6 +186,12 @@ function expandResolver(
     problems.push({ rule, file, pointer: ptr, message });
   const sets = data.sets ?? {};
   const modifiers = data.modifiers ?? {};
+  // A source or resolutionOrder entry that could not be followed; the files it names are unknown.
+  let lost = false;
+  const lose = (rule: TokenProblem['rule'], ptr: string, message: string) => {
+    lost = true;
+    report(rule, ptr, message);
+  };
 
   // Set expansion, memoized. `expanding` holds the sets on the current path to find cycles.
   const setFiles = new Map<string, string[]>();
@@ -205,20 +211,20 @@ function expandResolver(
       const srcPtr = pointer(ptr, i);
       const ref = isObject(source) && typeof source.$ref === 'string' ? source.$ref : undefined;
       if (ref === undefined) {
-        report('token-unsupported', srcPtr, 'inline token sources are not supported');
+        lose('token-unsupported', srcPtr, 'inline token sources are not supported');
         return;
       }
       const refPtr = pointer(srcPtr, '$ref');
       const parsed = parseRef(ref);
       if (parsed?.kind === 'file') {
         if (tokensByFile.has(parsed.file)) out.push(parsed.file);
-        else report('resolver', refPtr, `token file not found: ${ref}`);
+        else lose('resolver', refPtr, `token file not found: ${ref}`);
       } else if (parsed?.kind === 'sets') {
-        if (!Object.hasOwn(sets, parsed.name)) report('resolver', refPtr, `set not found: ${ref}`);
+        if (!Object.hasOwn(sets, parsed.name)) lose('resolver', refPtr, `set not found: ${ref}`);
         else if (expanding.has(parsed.name)) report('resolver', refPtr, `set cycle through ${ref}`);
         else out.push(...expandSet(parsed.name));
       } else {
-        report('token-unsupported', refPtr, `unsupported $ref: ${ref}`);
+        lose('token-unsupported', refPtr, `unsupported $ref: ${ref}`);
       }
     });
     return out;
@@ -245,31 +251,32 @@ function expandResolver(
     const itemPtr = pointer('', 'resolutionOrder', i);
     const ref = isObject(item) && typeof item.$ref === 'string' ? item.$ref : undefined;
     if (ref === undefined) {
-      report('token-unsupported', itemPtr, 'inline sets and modifiers in resolutionOrder are not supported');
+      lose('token-unsupported', itemPtr, 'inline sets and modifiers in resolutionOrder are not supported');
       return;
     }
     const refPtr = pointer(itemPtr, '$ref');
     const parsed = parseRef(ref);
     if (parsed?.kind === 'sets') {
       if (Object.hasOwn(sets, parsed.name)) steps.push({ kind: 'set', files: expandSet(parsed.name) });
-      else report('resolver', refPtr, `set not found: ${ref}`);
+      else lose('resolver', refPtr, `set not found: ${ref}`);
     } else if (parsed?.kind === 'modifiers') {
-      if (!Object.hasOwn(modifiers, parsed.name)) report('resolver', refPtr, `modifier not found: ${ref}`);
+      if (!Object.hasOwn(modifiers, parsed.name)) lose('resolver', refPtr, `modifier not found: ${ref}`);
       else if (steps.some((s) => s.kind === 'modifier' && s.name === parsed.name)) {
         report('resolver', refPtr, `modifier appears twice in resolutionOrder: ${ref}`);
       } else steps.push({ kind: 'modifier', name: parsed.name });
     } else {
-      report('token-unsupported', refPtr, `unsupported $ref: ${ref}`);
+      lose('token-unsupported', refPtr, `unsupported $ref: ${ref}`);
     }
   });
 
-  // A token file is used when a set or context reached from resolutionOrder contains it.
+  // A token file is used when a set or context reached from resolutionOrder contains it. After a
+  // lost entry the check is skipped: that entry may name the files, and its own report covers it.
   const used = new Set<string>();
   for (const step of steps) {
     const lists = step.kind === 'set' ? [step.files] : [...contextFiles.get(step.name)!.values()];
     for (const list of lists) for (const f of list) used.add(f);
   }
-  for (const f of tokensByFile.keys()) {
+  for (const f of lost ? [] : tokensByFile.keys()) {
     if (!used.has(f)) {
       problems.push({
         rule: 'resolver',

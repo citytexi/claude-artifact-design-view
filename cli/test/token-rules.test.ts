@@ -248,6 +248,34 @@ describe('resolver', () => {
     expect(at(dir, 'resolver')).toEqual(only('tokens/extra.tokens.json', ''));
   });
 
+  test('P3: a modifier $ref typo is reported once, not again as unused files', () => {
+    const dir = variant('res-p3', RES, (d) => {
+      d.resolutionOrder[1].$ref = '#/modifiers/thme';
+    });
+    expect(validateDesign(dir).diagnostics).toEqual([
+      { file: RES, pointer: '/resolutionOrder/1/$ref', message: 'modifier not found: #/modifiers/thme', rule: 'resolver' },
+    ]);
+  });
+
+  test('P7: a file $ref typo is reported once, not again as an unused file', () => {
+    const dir = variant('res-p7', RES, (d) => {
+      d.sets.base.sources[0].$ref = 'bse.tokens.json';
+    });
+    expect(validateDesign(dir).diagnostics).toEqual([
+      { file: RES, pointer: '/sets/base/sources/0/$ref', message: 'token file not found: bse.tokens.json', rule: 'resolver' },
+    ]);
+  });
+
+  test('an unsupported $ref also skips the unused-file check', () => {
+    const dir = variant('res-unsup-skip', RES, (d) => {
+      d.sets.base.sources[0].$ref = 'sub/base.tokens.json';
+    });
+    expect(at(dir, 'resolver')).toEqual([]);
+    expect(at(dir, 'token-unsupported')).toEqual([
+      { file: RES, pointer: '/sets/base/sources/0/$ref', rule: 'token-unsupported' },
+    ]);
+  });
+
   test('no token files and no resolver: both rules report nothing', () => {
     const src = { tokens: [], resolver: null } as unknown as ValidSource;
     expect(tokenUnsupportedRule(src)).toEqual([]);
