@@ -1,0 +1,44 @@
+{
+  "id": "20:1",
+  "name": "Button",
+  "type": "COMPONENT_SET",
+  "componentPropertyDefinitions": {
+    "Size": { "type": "VARIANT", "defaultValue": "Small", "variantOptions": ["Small", "Large"] },
+    "Label#1:0": { "type": "TEXT", "defaultValue": "Button" }
+  },
+  "absoluteBoundingBox": { "x": 0, "y": 0, "width": 400, "height": 100 },
+  "children": [
+    {
+      "id": "20:2",
+      "name": "Size=Large",
+      "type": "COMPONENT",
+      "interactions": [
+        {
+          "trigger": { "type": "ON_HOVER" },
+          "actions": [{ "type": "NODE", "destinationId": "20:4", "navigation": "CHANGE_TO", "transition": null }]
+        }
+      ],
+      "absoluteBoundingBox": { "x": 0, "y": 0, "width": 160, "height": 48 },
+      "children": [
+        {
+          "id": "20:3",
+          "name": "Label",
+          "type": "TEXT",
+          "characters": "Button",
+          "style": {
+            "fontFamily": "Inter", "fontWeight": 600, "fontSize": 16,
+            "textAlignHorizontal": "CENTER", "textAlignVertical": "CENTER",
+            "letterSpacing": 0, "lineHeightPx": 24, "lineHeightUnit": "PIXELS"
+          },
+          "absoluteBoundingBox": { "x": 0, "y": 12, "width": 160, "height": 24 }
+        }
+      ]
+    },
+    {
+      "id": "20:4",
+      "name": "Size=Small",
+      "type": "COMPONENT",
+      "absoluteBoundingBox": { "x": 200, "y": 0, "width": 120, "height": 40 }
+    }
+  ]
+}

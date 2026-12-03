@@ -1,0 +1,13 @@
+{
+  "schemaVersion": 1,
+  "name": "References",
+  "pages": [
+    {
+      "id": "0:1",
+      "name": "Flows",
+      "screens": ["home", "detail"],
+      "flowStartingPoints": [{ "nodeId": "10:1", "name": "Main" }]
+    },
+    { "id": "0:2", "name": "Other", "screens": ["about"] }
+  ]
+}

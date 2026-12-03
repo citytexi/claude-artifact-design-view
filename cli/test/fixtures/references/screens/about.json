@@ -1,0 +1,12 @@
+{
+  "id": "12:1",
+  "name": "About",
+  "type": "FRAME",
+  "absoluteBoundingBox": { "x": 0, "y": 1000, "width": 375, "height": 812 },
+  "interactions": [
+    {
+      "trigger": { "type": "AFTER_TIMEOUT", "timeout": 800 },
+      "actions": [{ "type": "NODE", "destinationId": "10:1", "navigation": "OVERLAY", "transition": null }]
+    }
+  ]
+}

@@ -45,7 +45,7 @@ tags: [architecture, structure]
 
 | 경로 | 역할 |
 |---|---|
-| `cli/src/` | TypeScript 소스. `bin.ts`(인자·출력·종료 코드), `load.ts`(폴더 읽기), `schemas.ts`(Ajv 검증기와 오류 정리), `validate.ts`, `build.ts`, `diagnostics.ts`, `canonical.ts`(키 정렬 JSON) |
+| `cli/src/` | TypeScript 소스. `bin.ts`(인자·출력·종료 코드), `load.ts`(폴더 읽기), `schemas.ts`(Ajv 검증기와 오류 정리), `model.ts`(검증을 통과한 데이터의 타입 `ValidSource`와 노드 순회), `structure.ts`(파일 사이 구조 규칙), `validate.ts`, `build.ts`, `diagnostics.ts`, `canonical.ts`(키 정렬 JSON) |
 | `cli/templates/viewer.html` | `build`가 데이터를 넣는 뷰어 템플릿. 뷰어(#7)가 생기면 그 빌드 결과로 바뀐다 |
 | `cli/scripts/copy-schema.mjs` | 패키지 빌드 때 최상위 `schema/`를 `cli/schema/`로 복사한다. 복사본과 `cli/dist/`는 커밋하지 않는다 |
 | `cli/test/` | Vitest 테스트. `cli/test/fixtures/`는 CLI 단위 테스트용 design 폴더이고, 검증 갤러리용 최상위 `fixtures/`와 별개다 |

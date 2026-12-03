@@ -1,0 +1,21 @@
+{
+  "id": "11:1",
+  "name": "Detail",
+  "type": "FRAME",
+  "absoluteBoundingBox": { "x": 500, "y": 0, "width": 375, "height": 812 },
+  "children": [
+    {
+      "id": "11:2",
+      "name": "Back",
+      "type": "RECTANGLE",
+      "interactions": [
+        { "trigger": { "type": "ON_CLICK" }, "actions": [{ "type": "BACK" }] },
+        {
+          "trigger": { "type": "ON_HOVER" },
+          "actions": [{ "type": "NODE", "destinationId": "10:4", "navigation": "SCROLL_TO", "transition": null }]
+        }
+      ],
+      "absoluteBoundingBox": { "x": 516, "y": 16, "width": 40, "height": 40 }
+    }
+  ]
+}
