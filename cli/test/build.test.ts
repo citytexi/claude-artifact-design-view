@@ -238,6 +238,17 @@ test('symlinked design dir inside out/assets throws BuildError', () => {
   expect(existsSync(join(design, 'assets/img/dot.png'))).toBe(true);
 });
 
+const caseProbe = dirname(copyFixture('valid', 'build-case-probe/x'));
+const caseInsensitive = existsSync(join(dirname(caseProbe), 'BUILD-CASE-PROBE'));
+
+test.skipIf(!caseInsensitive)('out differing from design dir only in letter case throws BuildError', () => {
+  const { root, design } = sandbox('build-out-case');
+  expect(() => buildDesign(design, { outDir: join(root, 'DESIGN', 'dist') })).toThrow(BuildError);
+  expect(() => buildDesign(design, { outDir: join(root, 'DESIGN') })).toThrow(BuildError);
+  expect(existsSync(join(design, 'dist'))).toBe(false);
+  expect(existsSync(join(design, 'index.html'))).toBe(false);
+});
+
 test('sibling dir sharing a name prefix is not inside design dir', () => {
   const { root, design } = sandbox('build-out-prefix');
   const out = `${design}-out`;

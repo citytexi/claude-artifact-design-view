@@ -131,7 +131,7 @@ function realPath(p: string): string {
     tail.unshift(basename(cur));
     cur = parent;
   }
-  return join(realpathSync(cur), ...tail);
+  return join(realpathSync.native(cur), ...tail);
 }
 
 /** Refuses output locations whose write or removal would touch the design source. */
