@@ -109,7 +109,11 @@ export interface Resolution {
 }
 
 const RESOLVER_FILE = 'tokens/resolver.json';
-const FILE_REF = /^[a-z0-9]+(-[a-z0-9]+)*\.tokens\.json$/;
+/**
+ * A token file in `tokens/`: one path segment ending in `.tokens.json`, as the loader accepts, with
+ * no `/`, `\`, `..`, `:` or `#` and something before the suffix.
+ */
+const FILE_REF = /^(?!.*\.\.)[^/\\:#]+\.tokens\.json$/;
 const INTERNAL_REF = /^#\/(sets|modifiers)\/([^/]+)$/;
 
 type Ref = { kind: 'file'; file: string } | { kind: 'sets' | 'modifiers'; name: string };

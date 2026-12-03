@@ -94,6 +94,40 @@ describe('resolveTokens', () => {
   });
 });
 
+describe('resolver file $ref', () => {
+  const withRef = (ref: string) =>
+    ({
+      tokens: [{ file: 'tokens/Base.tokens.json', data: {} }],
+      resolver: {
+        file: 'tokens/resolver.json',
+        data: { sets: { base: { sources: [{ $ref: ref }] } }, resolutionOrder: [{ $ref: '#/sets/base' }] },
+      },
+    }) as unknown as ValidSource;
+
+  test('any single segment ending in .tokens.json that the loader accepts', () => {
+    expect(resolveTokens(withRef('Base.tokens.json')).problems).toEqual([]);
+  });
+
+  test.each([
+    '/abs.tokens.json',
+    'sub/x.tokens.json',
+    '../x.tokens.json',
+    'https://e.com/x.tokens.json',
+    'a\\b.tokens.json',
+    'a#b.tokens.json',
+    '.tokens.json',
+  ])('%s is token-unsupported', (ref) => {
+    expect(resolveTokens(withRef(ref)).problems.filter((p) => p.file === 'tokens/resolver.json')).toEqual([
+      {
+        rule: 'token-unsupported',
+        file: 'tokens/resolver.json',
+        pointer: '/sets/base/sources/0/$ref',
+        message: `unsupported $ref: ${ref}`,
+      },
+    ]);
+  });
+});
+
 describe('merge and alias resolution', () => {
   const brand = (g: number) => ({ colorSpace: 'srgb', components: [0, g, 1] });
   const src = {

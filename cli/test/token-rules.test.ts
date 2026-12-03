@@ -1,4 +1,4 @@
-import { readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, test } from 'vitest';
 import type { ValidSource } from '../src/model.js';
@@ -152,7 +152,15 @@ describe('token-unsupported in the resolver', () => {
     ]);
   });
 
-  test.each(['../x.tokens.json', 'https://e.com/a.json', 'sub/x.tokens.json', '#/sets/base/sources'])(
+  test.each([
+    '../x.tokens.json',
+    'https://e.com/a.json',
+    'https://e.com/x.tokens.json',
+    'sub/x.tokens.json',
+    '/abs.tokens.json',
+    '.tokens.json',
+    '#/sets/base/sources',
+  ])(
     '$ref %s',
     (ref) => {
       const dir = variant(`unsup-ref-${ref.replace(/[^a-z]/g, '')}`, RES, (d) => {
@@ -163,6 +171,14 @@ describe('token-unsupported in the resolver', () => {
       ]);
     },
   );
+});
+
+test('a token file name the loader accepts, such as Base.tokens.json, is a supported $ref', () => {
+  const dir = variant('ref-upper', RES, (d) => {
+    d.sets.base.sources = [{ $ref: 'Base.tokens.json' }];
+  });
+  renameSync(join(dir, BASE), join(dir, 'tokens/Base.tokens.json'));
+  expect(validateDesign(dir).diagnostics).toEqual([]);
 });
 
 describe('resolver', () => {
