@@ -1,8 +1,21 @@
 import type { Diagnostic } from './diagnostics.js';
 import type { ValidSource } from './model.js';
 import { validateDtcgToken } from './schemas.js';
-import { flattenTokens, isAlias } from './tokens.js';
+import { flattenTokens, isAlias, resolveTokens, type TokenProblem } from './tokens.js';
 import type { ValidationRule } from './validate.js';
+
+function problemsOf(rule: TokenProblem['rule']): ValidationRule {
+  return (src) =>
+    resolveTokens(src)
+      .problems.filter((p) => p.rule === rule)
+      .map(({ file, pointer, message }) => ({ file, pointer, message, rule }));
+}
+
+/** Token file and resolver features outside the supported subset of DTCG. */
+export const tokenUnsupportedRule: ValidationRule = problemsOf('token-unsupported');
+
+/** Resolver references, set cycles, modifier defaults and unused token files. */
+export const resolverRule: ValidationRule = problemsOf('resolver');
 
 /**
  * 10. A token without its own $type gets the inherited one and is re-checked with the DTCG
@@ -39,5 +52,5 @@ function lookup(data: unknown, ptr: string): Record<string, unknown> {
 }
 
 /** Token resolution rules, in the order later tasks extend: see the design spec. */
-export const tokenRules: ValidationRule[] = [tokenTypeRule];
+export const tokenRules: ValidationRule[] = [tokenUnsupportedRule, resolverRule, tokenTypeRule];
 
