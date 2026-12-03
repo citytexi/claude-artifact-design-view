@@ -6,7 +6,7 @@ status: living
 verified:
 related_spec: docs/superpowers/specs/2026-12-03-design-view-kit-design.md (4.1–4.4, 4.8, 4.9, 5)
 related_adr: [ADR-0001, ADR-0002, ADR-0003, ADR-0004, ADR-0008, ADR-0009]
-related_architecture: [repository-structure, build-and-publish]
+related_architecture: [repository-structure, build-and-publish, data-schema]
 related_code:
 tags: [architecture, data, schema]
 ---
@@ -16,7 +16,7 @@ tags: [architecture, data, schema]
 > 상시 갱신되는 **구현 가이드**다. 결정 근거는 `../adr/`, 구현 직전 설계는 `../superpowers/specs/`.
 > 근거는 파일명 + 심볼명으로만 쓴다. 변동 수치는 적지 않는다.
 
-이 문서는 개요다. 필드 단위 명세와 JSON Schema는 데이터 스키마 이슈(#4)에서 작성하고, 작성되면 여기서 링크한다. 구현 전: `schema/`가 아직 없다.
+이 문서는 개요다. 필드 단위 명세는 [data-schema.md](data-schema.md), 기계가 읽는 계약은 `schema/`의 JSON Schema다.
 
 ## `design/` 폴더 형식
 

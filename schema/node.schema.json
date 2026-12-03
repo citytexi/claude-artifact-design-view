@@ -1,0 +1,2264 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/citytexi/claude-artifact-design-view/schema/1/node.schema.json",
+  "title": "Design view node definitions",
+  "description": "Shared definitions for screen and component files. A subset of the Figma REST API node structure. Field names and meanings follow Figma unless docs/architecture/data-schema.md lists a deviation.",
+  "$defs": {
+    "nodeType": {
+      "description": "Node types supported in schemaVersion 1. Any other Figma type fails validation instead of being dropped.",
+      "enum": [
+        "FRAME",
+        "GROUP",
+        "RECTANGLE",
+        "ELLIPSE",
+        "LINE",
+        "VECTOR",
+        "BOOLEAN_OPERATION",
+        "STAR",
+        "REGULAR_POLYGON",
+        "TEXT",
+        "COMPONENT",
+        "COMPONENT_SET",
+        "INSTANCE"
+      ]
+    },
+    "node": {
+      "description": "Any supported node. Dispatches on type.",
+      "type": "object",
+      "required": [
+        "type"
+      ],
+      "properties": {
+        "type": {
+          "$ref": "#/$defs/nodeType"
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "FRAME"
+              }
+            }
+          },
+          "then": {
+            "$ref": "#/$defs/frameNode"
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "GROUP"
+              }
+            }
+          },
+          "then": {
+            "$ref": "#/$defs/groupNode"
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "RECTANGLE"
+              }
+            }
+          },
+          "then": {
+            "$ref": "#/$defs/rectangleNode"
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "ELLIPSE"
+              }
+            }
+          },
+          "then": {
+            "$ref": "#/$defs/ellipseNode"
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "LINE"
+              }
+            }
+          },
+          "then": {
+            "$ref": "#/$defs/lineNode"
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "enum": [
+                  "VECTOR",
+                  "STAR",
+                  "REGULAR_POLYGON"
+                ]
+              }
+            }
+          },
+          "then": {
+            "$ref": "#/$defs/vectorNode"
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "BOOLEAN_OPERATION"
+              }
+            }
+          },
+          "then": {
+            "$ref": "#/$defs/booleanOperationNode"
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "TEXT"
+              }
+            }
+          },
+          "then": {
+            "$ref": "#/$defs/textNode"
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "COMPONENT"
+              }
+            }
+          },
+          "then": {
+            "$ref": "#/$defs/componentNode"
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "COMPONENT_SET"
+              }
+            }
+          },
+          "then": {
+            "$ref": "#/$defs/componentSetNode"
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "INSTANCE"
+              }
+            }
+          },
+          "then": {
+            "$ref": "#/$defs/instanceNode"
+          }
+        }
+      ]
+    },
+    "sceneNode": {
+      "description": "A node that may appear inside a screen or a component. COMPONENT and COMPONENT_SET live only at the root of components/<id>.json.",
+      "$ref": "#/$defs/node",
+      "properties": {
+        "type": {
+          "not": {
+            "enum": [
+              "COMPONENT",
+              "COMPONENT_SET"
+            ]
+          }
+        }
+      }
+    },
+    "frameNode": {
+      "type": "object",
+      "allOf": [
+        {
+          "$ref": "#/$defs/baseTrait"
+        },
+        {
+          "$ref": "#/$defs/layoutChildTrait"
+        },
+        {
+          "$ref": "#/$defs/blendTrait"
+        },
+        {
+          "$ref": "#/$defs/geometryTrait"
+        },
+        {
+          "$ref": "#/$defs/cornerTrait"
+        },
+        {
+          "$ref": "#/$defs/containerTrait"
+        },
+        {
+          "$ref": "#/$defs/autoLayoutTrait"
+        },
+        {
+          "$ref": "#/$defs/overlayTrait"
+        }
+      ],
+      "properties": {
+        "type": {
+          "const": "FRAME"
+        }
+      },
+      "unevaluatedProperties": false
+    },
+    "groupNode": {
+      "type": "object",
+      "allOf": [
+        {
+          "$ref": "#/$defs/baseTrait"
+        },
+        {
+          "$ref": "#/$defs/layoutChildTrait"
+        },
+        {
+          "$ref": "#/$defs/blendTrait"
+        },
+        {
+          "$ref": "#/$defs/containerTrait"
+        }
+      ],
+      "properties": {
+        "type": {
+          "const": "GROUP"
+        }
+      },
+      "required": [
+        "children"
+      ],
+      "unevaluatedProperties": false
+    },
+    "rectangleNode": {
+      "type": "object",
+      "allOf": [
+        {
+          "$ref": "#/$defs/baseTrait"
+        },
+        {
+          "$ref": "#/$defs/layoutChildTrait"
+        },
+        {
+          "$ref": "#/$defs/blendTrait"
+        },
+        {
+          "$ref": "#/$defs/geometryTrait"
+        },
+        {
+          "$ref": "#/$defs/cornerTrait"
+        }
+      ],
+      "properties": {
+        "type": {
+          "const": "RECTANGLE"
+        }
+      },
+      "unevaluatedProperties": false
+    },
+    "ellipseNode": {
+      "type": "object",
+      "allOf": [
+        {
+          "$ref": "#/$defs/baseTrait"
+        },
+        {
+          "$ref": "#/$defs/layoutChildTrait"
+        },
+        {
+          "$ref": "#/$defs/blendTrait"
+        },
+        {
+          "$ref": "#/$defs/geometryTrait"
+        }
+      ],
+      "properties": {
+        "type": {
+          "const": "ELLIPSE"
+        }
+      },
+      "unevaluatedProperties": false
+    },
+    "lineNode": {
+      "type": "object",
+      "allOf": [
+        {
+          "$ref": "#/$defs/baseTrait"
+        },
+        {
+          "$ref": "#/$defs/layoutChildTrait"
+        },
+        {
+          "$ref": "#/$defs/blendTrait"
+        },
+        {
+          "$ref": "#/$defs/geometryTrait"
+        }
+      ],
+      "properties": {
+        "type": {
+          "const": "LINE"
+        },
+        "strokeCap": {
+          "$ref": "#/$defs/strokeCap"
+        }
+      },
+      "unevaluatedProperties": false
+    },
+    "vectorNode": {
+      "description": "VECTOR, STAR and REGULAR_POLYGON. Drawn from fillGeometry and strokeGeometry, never recomputed.",
+      "type": "object",
+      "allOf": [
+        {
+          "$ref": "#/$defs/baseTrait"
+        },
+        {
+          "$ref": "#/$defs/layoutChildTrait"
+        },
+        {
+          "$ref": "#/$defs/blendTrait"
+        },
+        {
+          "$ref": "#/$defs/geometryTrait"
+        },
+        {
+          "$ref": "#/$defs/cornerTrait"
+        },
+        {
+          "$ref": "#/$defs/pathTrait"
+        }
+      ],
+      "properties": {
+        "type": {
+          "enum": [
+            "VECTOR",
+            "STAR",
+            "REGULAR_POLYGON"
+          ]
+        },
+        "strokeCap": {
+          "$ref": "#/$defs/strokeCap"
+        }
+      },
+      "unevaluatedProperties": false
+    },
+    "booleanOperationNode": {
+      "description": "Drawn from its own fillGeometry and strokeGeometry. Children are kept for the layer panel and are not drawn.",
+      "type": "object",
+      "allOf": [
+        {
+          "$ref": "#/$defs/baseTrait"
+        },
+        {
+          "$ref": "#/$defs/layoutChildTrait"
+        },
+        {
+          "$ref": "#/$defs/blendTrait"
+        },
+        {
+          "$ref": "#/$defs/geometryTrait"
+        },
+        {
+          "$ref": "#/$defs/containerTrait"
+        },
+        {
+          "$ref": "#/$defs/pathTrait"
+        }
+      ],
+      "properties": {
+        "type": {
+          "const": "BOOLEAN_OPERATION"
+        },
+        "booleanOperation": {
+          "enum": [
+            "UNION",
+            "INTERSECT",
+            "SUBTRACT",
+            "EXCLUDE"
+          ]
+        }
+      },
+      "required": [
+        "booleanOperation",
+        "children"
+      ],
+      "unevaluatedProperties": false
+    },
+    "textNode": {
+      "type": "object",
+      "allOf": [
+        {
+          "$ref": "#/$defs/baseTrait"
+        },
+        {
+          "$ref": "#/$defs/layoutChildTrait"
+        },
+        {
+          "$ref": "#/$defs/blendTrait"
+        },
+        {
+          "$ref": "#/$defs/geometryTrait"
+        }
+      ],
+      "properties": {
+        "type": {
+          "const": "TEXT"
+        },
+        "characters": {
+          "type": "string"
+        },
+        "style": {
+          "$ref": "#/$defs/typeStyle"
+        },
+        "characterStyleOverrides": {
+          "description": "One entry per character of characters (UTF-16 code unit, as in Figma). 0 means the node style. Other values are keys of styleOverrideTable. May be shorter than characters; missing entries mean 0.",
+          "type": "array",
+          "items": {
+            "type": "integer",
+            "minimum": 0
+          }
+        },
+        "styleOverrideTable": {
+          "description": "Override styles keyed by the integer used in characterStyleOverrides. Each entry lists only the fields that differ from style.",
+          "type": "object",
+          "propertyNames": {
+            "pattern": "^[1-9][0-9]*$"
+          },
+          "additionalProperties": {
+            "$ref": "#/$defs/typeStyleOverride"
+          }
+        }
+      },
+      "required": [
+        "characters",
+        "style"
+      ],
+      "unevaluatedProperties": false
+    },
+    "componentNode": {
+      "type": "object",
+      "allOf": [
+        {
+          "$ref": "#/$defs/baseTrait"
+        },
+        {
+          "$ref": "#/$defs/layoutChildTrait"
+        },
+        {
+          "$ref": "#/$defs/blendTrait"
+        },
+        {
+          "$ref": "#/$defs/geometryTrait"
+        },
+        {
+          "$ref": "#/$defs/cornerTrait"
+        },
+        {
+          "$ref": "#/$defs/containerTrait"
+        },
+        {
+          "$ref": "#/$defs/autoLayoutTrait"
+        },
+        {
+          "$ref": "#/$defs/componentDocTrait"
+        }
+      ],
+      "properties": {
+        "type": {
+          "const": "COMPONENT"
+        },
+        "componentPropertyDefinitions": {
+          "$ref": "#/$defs/componentPropertyDefinitions"
+        }
+      },
+      "unevaluatedProperties": false
+    },
+    "componentSetNode": {
+      "description": "A set of variants. Every child is a COMPONENT.",
+      "type": "object",
+      "allOf": [
+        {
+          "$ref": "#/$defs/baseTrait"
+        },
+        {
+          "$ref": "#/$defs/layoutChildTrait"
+        },
+        {
+          "$ref": "#/$defs/blendTrait"
+        },
+        {
+          "$ref": "#/$defs/geometryTrait"
+        },
+        {
+          "$ref": "#/$defs/cornerTrait"
+        },
+        {
+          "$ref": "#/$defs/autoLayoutTrait"
+        },
+        {
+          "$ref": "#/$defs/componentDocTrait"
+        }
+      ],
+      "properties": {
+        "type": {
+          "const": "COMPONENT_SET"
+        },
+        "clipsContent": {
+          "type": "boolean"
+        },
+        "children": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "$ref": "#/$defs/componentNode"
+          }
+        },
+        "componentPropertyDefinitions": {
+          "$ref": "#/$defs/componentPropertyDefinitions"
+        }
+      },
+      "required": [
+        "children",
+        "componentPropertyDefinitions"
+      ],
+      "unevaluatedProperties": false
+    },
+    "instanceNode": {
+      "description": "A component instance. The subtree is stored expanded, with overrides already applied (ADR-0008).",
+      "type": "object",
+      "allOf": [
+        {
+          "$ref": "#/$defs/baseTrait"
+        },
+        {
+          "$ref": "#/$defs/layoutChildTrait"
+        },
+        {
+          "$ref": "#/$defs/blendTrait"
+        },
+        {
+          "$ref": "#/$defs/geometryTrait"
+        },
+        {
+          "$ref": "#/$defs/cornerTrait"
+        },
+        {
+          "$ref": "#/$defs/containerTrait"
+        },
+        {
+          "$ref": "#/$defs/autoLayoutTrait"
+        }
+      ],
+      "properties": {
+        "type": {
+          "const": "INSTANCE"
+        },
+        "componentId": {
+          "description": "id of a COMPONENT node in components/.",
+          "$ref": "#/$defs/nodeId"
+        },
+        "componentProperties": {
+          "type": "object",
+          "additionalProperties": {
+            "$ref": "#/$defs/componentProperty"
+          }
+        },
+        "overrides": {
+          "description": "Fields changed from the main component, per node in this instance's subtree. Information for the inspect panel; the stored subtree already has them applied.",
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "$ref": "#/$defs/nodeId"
+              },
+              "overriddenFields": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "uniqueItems": true
+              }
+            },
+            "required": [
+              "id",
+              "overriddenFields"
+            ],
+            "additionalProperties": false
+          }
+        }
+      },
+      "required": [
+        "componentId"
+      ],
+      "unevaluatedProperties": false
+    },
+    "baseTrait": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/nodeId"
+        },
+        "name": {
+          "type": "string"
+        },
+        "type": {
+          "$ref": "#/$defs/nodeType"
+        },
+        "visible": {
+          "type": "boolean",
+          "default": true
+        },
+        "boundVariables": {
+          "$ref": "#/$defs/nodeBoundVariables"
+        },
+        "interactions": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/interaction"
+          }
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "type"
+      ]
+    },
+    "layoutChildTrait": {
+      "description": "Position and size, plus how the node sits in an auto layout parent. Only absoluteBoundingBox is used for drawing (ADR-0008); the rest is information.",
+      "type": "object",
+      "properties": {
+        "absoluteBoundingBox": {
+          "$ref": "#/$defs/rectangle"
+        },
+        "constraints": {
+          "type": "object",
+          "properties": {
+            "vertical": {
+              "enum": [
+                "TOP",
+                "BOTTOM",
+                "CENTER",
+                "TOP_BOTTOM",
+                "SCALE"
+              ]
+            },
+            "horizontal": {
+              "enum": [
+                "LEFT",
+                "RIGHT",
+                "CENTER",
+                "LEFT_RIGHT",
+                "SCALE"
+              ]
+            }
+          },
+          "required": [
+            "vertical",
+            "horizontal"
+          ],
+          "additionalProperties": false
+        },
+        "layoutAlign": {
+          "enum": [
+            "INHERIT",
+            "STRETCH"
+          ]
+        },
+        "layoutGrow": {
+          "enum": [
+            0,
+            1
+          ]
+        },
+        "layoutPositioning": {
+          "enum": [
+            "AUTO",
+            "ABSOLUTE"
+          ]
+        },
+        "layoutSizingHorizontal": {
+          "enum": [
+            "FIXED",
+            "HUG",
+            "FILL"
+          ]
+        },
+        "layoutSizingVertical": {
+          "enum": [
+            "FIXED",
+            "HUG",
+            "FILL"
+          ]
+        },
+        "minWidth": {
+          "$ref": "#/$defs/nonNegative"
+        },
+        "maxWidth": {
+          "$ref": "#/$defs/nonNegative"
+        },
+        "minHeight": {
+          "$ref": "#/$defs/nonNegative"
+        },
+        "maxHeight": {
+          "$ref": "#/$defs/nonNegative"
+        }
+      },
+      "required": [
+        "absoluteBoundingBox"
+      ]
+    },
+    "blendTrait": {
+      "type": "object",
+      "properties": {
+        "opacity": {
+          "$ref": "#/$defs/unit"
+        },
+        "blendMode": {
+          "$ref": "#/$defs/blendMode"
+        },
+        "effects": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/effect"
+          }
+        }
+      }
+    },
+    "geometryTrait": {
+      "type": "object",
+      "properties": {
+        "fills": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/paint"
+          }
+        },
+        "strokes": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/paint"
+          }
+        },
+        "strokeWeight": {
+          "$ref": "#/$defs/nonNegative"
+        },
+        "individualStrokeWeights": {
+          "type": "object",
+          "properties": {
+            "top": {
+              "$ref": "#/$defs/nonNegative"
+            },
+            "right": {
+              "$ref": "#/$defs/nonNegative"
+            },
+            "bottom": {
+              "$ref": "#/$defs/nonNegative"
+            },
+            "left": {
+              "$ref": "#/$defs/nonNegative"
+            }
+          },
+          "required": [
+            "top",
+            "right",
+            "bottom",
+            "left"
+          ],
+          "additionalProperties": false
+        },
+        "strokeAlign": {
+          "enum": [
+            "INSIDE",
+            "OUTSIDE",
+            "CENTER"
+          ]
+        },
+        "strokeJoin": {
+          "enum": [
+            "MITER",
+            "BEVEL",
+            "ROUND"
+          ]
+        },
+        "strokeDashes": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/nonNegative"
+          }
+        }
+      }
+    },
+    "cornerTrait": {
+      "type": "object",
+      "properties": {
+        "cornerRadius": {
+          "$ref": "#/$defs/nonNegative"
+        },
+        "rectangleCornerRadii": {
+          "description": "Top-left, top-right, bottom-right, bottom-left. When present it wins over cornerRadius.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/nonNegative"
+          },
+          "minItems": 4,
+          "maxItems": 4
+        },
+        "cornerSmoothing": {
+          "$ref": "#/$defs/unit"
+        }
+      }
+    },
+    "containerTrait": {
+      "type": "object",
+      "properties": {
+        "children": {
+          "description": "Back to front, as in Figma.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/sceneNode"
+          }
+        },
+        "clipsContent": {
+          "type": "boolean"
+        }
+      }
+    },
+    "autoLayoutTrait": {
+      "description": "Auto layout settings. Shown in the inspect panel and used by the layout command; the viewer does not lay out from them (ADR-0008).",
+      "type": "object",
+      "properties": {
+        "layoutMode": {
+          "enum": [
+            "NONE",
+            "HORIZONTAL",
+            "VERTICAL"
+          ]
+        },
+        "layoutWrap": {
+          "enum": [
+            "NO_WRAP",
+            "WRAP"
+          ]
+        },
+        "primaryAxisSizingMode": {
+          "enum": [
+            "FIXED",
+            "AUTO"
+          ]
+        },
+        "counterAxisSizingMode": {
+          "enum": [
+            "FIXED",
+            "AUTO"
+          ]
+        },
+        "primaryAxisAlignItems": {
+          "enum": [
+            "MIN",
+            "CENTER",
+            "MAX",
+            "SPACE_BETWEEN"
+          ]
+        },
+        "counterAxisAlignItems": {
+          "enum": [
+            "MIN",
+            "CENTER",
+            "MAX",
+            "BASELINE"
+          ]
+        },
+        "counterAxisAlignContent": {
+          "enum": [
+            "AUTO",
+            "SPACE_BETWEEN"
+          ]
+        },
+        "paddingLeft": {
+          "$ref": "#/$defs/nonNegative"
+        },
+        "paddingRight": {
+          "$ref": "#/$defs/nonNegative"
+        },
+        "paddingTop": {
+          "$ref": "#/$defs/nonNegative"
+        },
+        "paddingBottom": {
+          "$ref": "#/$defs/nonNegative"
+        },
+        "itemSpacing": {
+          "type": "number"
+        },
+        "counterAxisSpacing": {
+          "$ref": "#/$defs/nonNegative"
+        },
+        "itemReverseZIndex": {
+          "type": "boolean"
+        },
+        "strokesIncludedInLayout": {
+          "type": "boolean"
+        }
+      }
+    },
+    "overlayTrait": {
+      "description": "How this frame shows when opened as an overlay. Figma plugin API names; REST has no equivalent.",
+      "type": "object",
+      "properties": {
+        "overlayPositionType": {
+          "enum": [
+            "CENTER",
+            "TOP_LEFT",
+            "TOP_CENTER",
+            "TOP_RIGHT",
+            "BOTTOM_LEFT",
+            "BOTTOM_CENTER",
+            "BOTTOM_RIGHT",
+            "MANUAL"
+          ]
+        },
+        "overlayBackground": {
+          "oneOf": [
+            {
+              "type": "object",
+              "properties": {
+                "type": {
+                  "const": "NONE"
+                }
+              },
+              "required": [
+                "type"
+              ],
+              "additionalProperties": false
+            },
+            {
+              "type": "object",
+              "properties": {
+                "type": {
+                  "const": "SOLID_COLOR"
+                },
+                "color": {
+                  "$ref": "#/$defs/color"
+                }
+              },
+              "required": [
+                "type",
+                "color"
+              ],
+              "additionalProperties": false
+            }
+          ]
+        },
+        "overlayBackgroundInteraction": {
+          "enum": [
+            "NONE",
+            "CLOSE_ON_CLICK_OUTSIDE"
+          ]
+        }
+      }
+    },
+    "pathTrait": {
+      "type": "object",
+      "properties": {
+        "fillGeometry": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/path"
+          }
+        },
+        "strokeGeometry": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/path"
+          }
+        }
+      },
+      "required": [
+        "fillGeometry"
+      ]
+    },
+    "componentDocTrait": {
+      "type": "object",
+      "properties": {
+        "description": {
+          "type": "string"
+        },
+        "documentationLinks": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "uri": {
+                "type": "string",
+                "format": "uri"
+              }
+            },
+            "required": [
+              "uri"
+            ],
+            "additionalProperties": false
+          }
+        }
+      }
+    },
+    "nodeId": {
+      "description": "Figma node id, such as 1:23 or I1:23;4:56. Unique across all screens and components of one design.",
+      "type": "string",
+      "minLength": 1,
+      "pattern": "^\\S+$"
+    },
+    "tokenRef": {
+      "description": "DTCG curly brace reference to a complete token value, such as {color.primary}. Same pattern as DTCG format.json curlyBraceReference.",
+      "type": "string",
+      "pattern": "^\\{[^${}.][^{}.]*(\\.[^${}.][^{}.]*)*\\}$"
+    },
+    "nodeBoundVariables": {
+      "description": "Token bindings for scalar node fields. Keys are Figma VariableBindableNodeField names, plus TEXT style fields. Paint, gradient stop and effect bindings sit on those objects instead.",
+      "type": "object",
+      "propertyNames": {
+        "enum": [
+          "width",
+          "height",
+          "minWidth",
+          "maxWidth",
+          "minHeight",
+          "maxHeight",
+          "visible",
+          "opacity",
+          "characters",
+          "itemSpacing",
+          "counterAxisSpacing",
+          "paddingLeft",
+          "paddingRight",
+          "paddingTop",
+          "paddingBottom",
+          "cornerRadius",
+          "topLeftRadius",
+          "topRightRadius",
+          "bottomLeftRadius",
+          "bottomRightRadius",
+          "strokeWeight",
+          "strokeTopWeight",
+          "strokeRightWeight",
+          "strokeBottomWeight",
+          "strokeLeftWeight",
+          "fontFamily",
+          "fontStyle",
+          "fontWeight",
+          "fontSize",
+          "letterSpacing",
+          "lineHeight",
+          "paragraphSpacing",
+          "paragraphIndent"
+        ]
+      },
+      "additionalProperties": {
+        "$ref": "#/$defs/tokenRef"
+      }
+    },
+    "rectangle": {
+      "type": "object",
+      "properties": {
+        "x": {
+          "type": "number"
+        },
+        "y": {
+          "type": "number"
+        },
+        "width": {
+          "$ref": "#/$defs/nonNegative"
+        },
+        "height": {
+          "$ref": "#/$defs/nonNegative"
+        }
+      },
+      "required": [
+        "x",
+        "y",
+        "width",
+        "height"
+      ],
+      "additionalProperties": false
+    },
+    "vector": {
+      "type": "object",
+      "properties": {
+        "x": {
+          "type": "number"
+        },
+        "y": {
+          "type": "number"
+        }
+      },
+      "required": [
+        "x",
+        "y"
+      ],
+      "additionalProperties": false
+    },
+    "color": {
+      "description": "Figma RGBA. Each channel 0 to 1.",
+      "type": "object",
+      "properties": {
+        "r": {
+          "$ref": "#/$defs/unit"
+        },
+        "g": {
+          "$ref": "#/$defs/unit"
+        },
+        "b": {
+          "$ref": "#/$defs/unit"
+        },
+        "a": {
+          "$ref": "#/$defs/unit"
+        }
+      },
+      "required": [
+        "r",
+        "g",
+        "b",
+        "a"
+      ],
+      "additionalProperties": false
+    },
+    "unit": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 1
+    },
+    "nonNegative": {
+      "type": "number",
+      "minimum": 0
+    },
+    "blendMode": {
+      "enum": [
+        "PASS_THROUGH",
+        "NORMAL",
+        "DARKEN",
+        "MULTIPLY",
+        "LINEAR_BURN",
+        "COLOR_BURN",
+        "LIGHTEN",
+        "SCREEN",
+        "LINEAR_DODGE",
+        "COLOR_DODGE",
+        "OVERLAY",
+        "SOFT_LIGHT",
+        "HARD_LIGHT",
+        "DIFFERENCE",
+        "EXCLUSION",
+        "HUE",
+        "SATURATION",
+        "COLOR",
+        "LUMINOSITY"
+      ]
+    },
+    "strokeCap": {
+      "enum": [
+        "NONE",
+        "ROUND",
+        "SQUARE",
+        "LINE_ARROW",
+        "TRIANGLE_ARROW",
+        "DIAMOND_FILLED",
+        "CIRCLE_FILLED",
+        "TRIANGLE_FILLED"
+      ]
+    },
+    "paint": {
+      "type": "object",
+      "required": [
+        "type"
+      ],
+      "properties": {
+        "type": {
+          "enum": [
+            "SOLID",
+            "GRADIENT_LINEAR",
+            "GRADIENT_RADIAL",
+            "GRADIENT_ANGULAR",
+            "GRADIENT_DIAMOND",
+            "IMAGE"
+          ]
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "SOLID"
+              }
+            }
+          },
+          "then": {
+            "$ref": "#/$defs/solidPaint"
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "enum": [
+                  "GRADIENT_LINEAR",
+                  "GRADIENT_RADIAL",
+                  "GRADIENT_ANGULAR",
+                  "GRADIENT_DIAMOND"
+                ]
+              }
+            }
+          },
+          "then": {
+            "$ref": "#/$defs/gradientPaint"
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "IMAGE"
+              }
+            }
+          },
+          "then": {
+            "$ref": "#/$defs/imagePaint"
+          }
+        }
+      ]
+    },
+    "paintCommon": {
+      "type": "object",
+      "properties": {
+        "visible": {
+          "type": "boolean",
+          "default": true
+        },
+        "opacity": {
+          "$ref": "#/$defs/unit"
+        },
+        "blendMode": {
+          "$ref": "#/$defs/blendMode"
+        }
+      }
+    },
+    "solidPaint": {
+      "type": "object",
+      "allOf": [
+        {
+          "$ref": "#/$defs/paintCommon"
+        }
+      ],
+      "properties": {
+        "type": {
+          "const": "SOLID"
+        },
+        "color": {
+          "$ref": "#/$defs/color"
+        },
+        "boundVariables": {
+          "type": "object",
+          "properties": {
+            "color": {
+              "$ref": "#/$defs/tokenRef"
+            }
+          },
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "color"
+      ],
+      "unevaluatedProperties": false
+    },
+    "gradientPaint": {
+      "type": "object",
+      "allOf": [
+        {
+          "$ref": "#/$defs/paintCommon"
+        }
+      ],
+      "properties": {
+        "type": {
+          "enum": [
+            "GRADIENT_LINEAR",
+            "GRADIENT_RADIAL",
+            "GRADIENT_ANGULAR",
+            "GRADIENT_DIAMOND"
+          ]
+        },
+        "gradientHandlePositions": {
+          "description": "Start, end and width handle, in the node's normalized space (0,0 top-left, 1,1 bottom-right).",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/vector"
+          },
+          "minItems": 3,
+          "maxItems": 3
+        },
+        "gradientStops": {
+          "type": "array",
+          "minItems": 2,
+          "items": {
+            "type": "object",
+            "properties": {
+              "position": {
+                "$ref": "#/$defs/unit"
+              },
+              "color": {
+                "$ref": "#/$defs/color"
+              },
+              "boundVariables": {
+                "type": "object",
+                "properties": {
+                  "color": {
+                    "$ref": "#/$defs/tokenRef"
+                  }
+                },
+                "additionalProperties": false
+              }
+            },
+            "required": [
+              "position",
+              "color"
+            ],
+            "additionalProperties": false
+          }
+        }
+      },
+      "required": [
+        "gradientHandlePositions",
+        "gradientStops"
+      ],
+      "unevaluatedProperties": false
+    },
+    "imagePaint": {
+      "type": "object",
+      "allOf": [
+        {
+          "$ref": "#/$defs/paintCommon"
+        }
+      ],
+      "properties": {
+        "type": {
+          "const": "IMAGE"
+        },
+        "scaleMode": {
+          "enum": [
+            "FILL",
+            "FIT",
+            "TILE",
+            "STRETCH"
+          ]
+        },
+        "imageRef": {
+          "description": "Deviation from Figma: a path relative to design/assets/, not an image hash.",
+          "type": "string",
+          "pattern": "^(?!/)(?!.*(^|/)\\.\\.(/|$)).+$"
+        },
+        "imageTransform": {
+          "description": "2x3 affine transform. Only with scaleMode STRETCH.",
+          "type": "array",
+          "minItems": 2,
+          "maxItems": 2,
+          "items": {
+            "type": "array",
+            "minItems": 3,
+            "maxItems": 3,
+            "items": {
+              "type": "number"
+            }
+          }
+        },
+        "scalingFactor": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "rotation": {
+          "enum": [
+            0,
+            90,
+            180,
+            270
+          ]
+        }
+      },
+      "required": [
+        "scaleMode",
+        "imageRef"
+      ],
+      "unevaluatedProperties": false
+    },
+    "effect": {
+      "type": "object",
+      "required": [
+        "type"
+      ],
+      "properties": {
+        "type": {
+          "enum": [
+            "DROP_SHADOW",
+            "INNER_SHADOW",
+            "LAYER_BLUR",
+            "BACKGROUND_BLUR"
+          ]
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "enum": [
+                  "DROP_SHADOW",
+                  "INNER_SHADOW"
+                ]
+              }
+            }
+          },
+          "then": {
+            "$ref": "#/$defs/shadowEffect"
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "enum": [
+                  "LAYER_BLUR",
+                  "BACKGROUND_BLUR"
+                ]
+              }
+            }
+          },
+          "then": {
+            "$ref": "#/$defs/blurEffect"
+          }
+        }
+      ]
+    },
+    "shadowEffect": {
+      "type": "object",
+      "properties": {
+        "type": {
+          "enum": [
+            "DROP_SHADOW",
+            "INNER_SHADOW"
+          ]
+        },
+        "visible": {
+          "type": "boolean",
+          "default": true
+        },
+        "color": {
+          "$ref": "#/$defs/color"
+        },
+        "offset": {
+          "$ref": "#/$defs/vector"
+        },
+        "radius": {
+          "$ref": "#/$defs/nonNegative"
+        },
+        "spread": {
+          "type": "number",
+          "default": 0
+        },
+        "blendMode": {
+          "$ref": "#/$defs/blendMode"
+        },
+        "showShadowBehindNode": {
+          "type": "boolean"
+        },
+        "boundVariables": {
+          "type": "object",
+          "propertyNames": {
+            "enum": [
+              "color",
+              "radius",
+              "spread",
+              "offsetX",
+              "offsetY"
+            ]
+          },
+          "additionalProperties": {
+            "$ref": "#/$defs/tokenRef"
+          }
+        }
+      },
+      "required": [
+        "color",
+        "offset",
+        "radius"
+      ],
+      "additionalProperties": false
+    },
+    "blurEffect": {
+      "description": "Uniform blur only. Progressive blur (blurType PROGRESSIVE) is not supported.",
+      "type": "object",
+      "properties": {
+        "type": {
+          "enum": [
+            "LAYER_BLUR",
+            "BACKGROUND_BLUR"
+          ]
+        },
+        "visible": {
+          "type": "boolean",
+          "default": true
+        },
+        "radius": {
+          "$ref": "#/$defs/nonNegative"
+        },
+        "boundVariables": {
+          "type": "object",
+          "properties": {
+            "radius": {
+              "$ref": "#/$defs/tokenRef"
+            }
+          },
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "radius"
+      ],
+      "additionalProperties": false
+    },
+    "path": {
+      "description": "SVG path data in the node's own coordinate space: (0,0) is the top-left of absoluteBoundingBox.",
+      "type": "object",
+      "properties": {
+        "path": {
+          "type": "string",
+          "minLength": 1
+        },
+        "windingRule": {
+          "enum": [
+            "NONZERO",
+            "EVENODD"
+          ]
+        }
+      },
+      "required": [
+        "path",
+        "windingRule"
+      ],
+      "additionalProperties": false
+    },
+    "typeStyleFields": {
+      "type": "object",
+      "properties": {
+        "fontFamily": {
+          "type": "string",
+          "minLength": 1
+        },
+        "fontPostScriptName": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "fontStyle": {
+          "type": "string"
+        },
+        "fontWeight": {
+          "type": "number",
+          "minimum": 1,
+          "maximum": 1000
+        },
+        "fontSize": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "italic": {
+          "type": "boolean"
+        },
+        "textCase": {
+          "enum": [
+            "ORIGINAL",
+            "UPPER",
+            "LOWER",
+            "TITLE",
+            "SMALL_CAPS",
+            "SMALL_CAPS_FORCED"
+          ]
+        },
+        "textDecoration": {
+          "enum": [
+            "NONE",
+            "UNDERLINE",
+            "STRIKETHROUGH"
+          ]
+        },
+        "textAutoResize": {
+          "enum": [
+            "NONE",
+            "HEIGHT",
+            "WIDTH_AND_HEIGHT"
+          ]
+        },
+        "textTruncation": {
+          "enum": [
+            "DISABLED",
+            "ENDING"
+          ]
+        },
+        "maxLines": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "textAlignHorizontal": {
+          "enum": [
+            "LEFT",
+            "RIGHT",
+            "CENTER",
+            "JUSTIFIED"
+          ]
+        },
+        "textAlignVertical": {
+          "enum": [
+            "TOP",
+            "CENTER",
+            "BOTTOM"
+          ]
+        },
+        "letterSpacing": {
+          "description": "px",
+          "type": "number"
+        },
+        "lineHeightPx": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "lineHeightPercentFontSize": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "lineHeightUnit": {
+          "enum": [
+            "PIXELS",
+            "FONT_SIZE_%",
+            "INTRINSIC_%"
+          ]
+        },
+        "paragraphSpacing": {
+          "$ref": "#/$defs/nonNegative"
+        },
+        "paragraphIndent": {
+          "$ref": "#/$defs/nonNegative"
+        },
+        "fills": {
+          "description": "Only in styleOverrideTable entries, for text ranges painted differently from the node fills.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/paint"
+          }
+        },
+        "boundVariables": {
+          "type": "object",
+          "propertyNames": {
+            "enum": [
+              "fontFamily",
+              "fontStyle",
+              "fontWeight",
+              "fontSize",
+              "letterSpacing",
+              "lineHeight",
+              "paragraphSpacing",
+              "paragraphIndent"
+            ]
+          },
+          "additionalProperties": {
+            "$ref": "#/$defs/tokenRef"
+          }
+        }
+      }
+    },
+    "typeStyle": {
+      "description": "Figma REST TypeStyle subset. lineHeightPx is the computed line height in px whatever lineHeightUnit is.",
+      "type": "object",
+      "allOf": [
+        {
+          "$ref": "#/$defs/typeStyleFields"
+        }
+      ],
+      "properties": {
+        "fills": false
+      },
+      "required": [
+        "fontFamily",
+        "fontWeight",
+        "fontSize",
+        "textAlignHorizontal",
+        "textAlignVertical",
+        "letterSpacing",
+        "lineHeightPx",
+        "lineHeightUnit"
+      ],
+      "unevaluatedProperties": false
+    },
+    "typeStyleOverride": {
+      "type": "object",
+      "allOf": [
+        {
+          "$ref": "#/$defs/typeStyleFields"
+        }
+      ],
+      "minProperties": 1,
+      "unevaluatedProperties": false
+    },
+    "componentPropertyType": {
+      "enum": [
+        "BOOLEAN",
+        "INSTANCE_SWAP",
+        "TEXT",
+        "VARIANT"
+      ]
+    },
+    "componentPropertyDefinitions": {
+      "description": "Keys are Figma property names, including the #id suffix Figma adds to BOOLEAN, TEXT and INSTANCE_SWAP names.",
+      "type": "object",
+      "additionalProperties": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "$ref": "#/$defs/componentPropertyType"
+          },
+          "defaultValue": {
+            "type": [
+              "boolean",
+              "string"
+            ]
+          },
+          "variantOptions": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "minItems": 1
+          },
+          "preferredValues": {
+            "$ref": "#/$defs/preferredValues"
+          }
+        },
+        "required": [
+          "type",
+          "defaultValue"
+        ],
+        "additionalProperties": false,
+        "allOf": [
+          {
+            "if": {
+              "properties": {
+                "type": {
+                  "const": "VARIANT"
+                }
+              }
+            },
+            "then": {
+              "required": [
+                "variantOptions"
+              ],
+              "properties": {
+                "defaultValue": {
+                  "type": "string"
+                }
+              }
+            },
+            "else": {
+              "not": {
+                "required": [
+                  "variantOptions"
+                ]
+              }
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "type": {
+                  "const": "BOOLEAN"
+                }
+              }
+            },
+            "then": {
+              "properties": {
+                "defaultValue": {
+                  "type": "boolean"
+                }
+              }
+            },
+            "else": {
+              "properties": {
+                "defaultValue": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "type": {
+                  "const": "INSTANCE_SWAP"
+                }
+              }
+            },
+            "else": {
+              "not": {
+                "required": [
+                  "preferredValues"
+                ]
+              }
+            }
+          }
+        ]
+      }
+    },
+    "componentProperty": {
+      "type": "object",
+      "properties": {
+        "type": {
+          "$ref": "#/$defs/componentPropertyType"
+        },
+        "value": {
+          "type": [
+            "boolean",
+            "string"
+          ]
+        },
+        "preferredValues": {
+          "$ref": "#/$defs/preferredValues"
+        },
+        "boundVariables": {
+          "type": "object",
+          "properties": {
+            "value": {
+              "$ref": "#/$defs/tokenRef"
+            }
+          },
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "type",
+        "value"
+      ],
+      "additionalProperties": false,
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "BOOLEAN"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "value": {
+                "type": "boolean"
+              }
+            }
+          },
+          "else": {
+            "properties": {
+              "value": {
+                "type": "string"
+              }
+            }
+          }
+        }
+      ]
+    },
+    "preferredValues": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "enum": [
+              "COMPONENT",
+              "COMPONENT_SET"
+            ]
+          },
+          "key": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": [
+          "type",
+          "key"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "interaction": {
+      "description": "Figma REST Interaction. Time values are milliseconds.",
+      "type": "object",
+      "properties": {
+        "trigger": {
+          "$ref": "#/$defs/trigger"
+        },
+        "actions": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "$ref": "#/$defs/action"
+          }
+        }
+      },
+      "required": [
+        "trigger",
+        "actions"
+      ],
+      "additionalProperties": false
+    },
+    "trigger": {
+      "oneOf": [
+        {
+          "type": "object",
+          "properties": {
+            "type": {
+              "enum": [
+                "ON_CLICK",
+                "ON_HOVER",
+                "ON_PRESS"
+              ]
+            }
+          },
+          "required": [
+            "type"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "type": {
+              "const": "AFTER_TIMEOUT"
+            },
+            "timeout": {
+              "description": "ms",
+              "$ref": "#/$defs/nonNegative"
+            }
+          },
+          "required": [
+            "type",
+            "timeout"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "type": {
+              "enum": [
+                "MOUSE_ENTER",
+                "MOUSE_LEAVE"
+              ]
+            },
+            "delay": {
+              "description": "ms",
+              "$ref": "#/$defs/nonNegative"
+            }
+          },
+          "required": [
+            "type",
+            "delay"
+          ],
+          "additionalProperties": false
+        }
+      ]
+    },
+    "action": {
+      "oneOf": [
+        {
+          "type": "object",
+          "properties": {
+            "type": {
+              "enum": [
+                "BACK",
+                "CLOSE"
+              ]
+            }
+          },
+          "required": [
+            "type"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "type": {
+              "const": "URL"
+            },
+            "url": {
+              "type": "string",
+              "format": "uri"
+            }
+          },
+          "required": [
+            "type",
+            "url"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "type": {
+              "const": "NODE"
+            },
+            "destinationId": {
+              "$ref": "#/$defs/nodeId"
+            },
+            "navigation": {
+              "enum": [
+                "NAVIGATE",
+                "OVERLAY",
+                "SWAP",
+                "SCROLL_TO",
+                "CHANGE_TO"
+              ]
+            },
+            "transition": {
+              "oneOf": [
+                {
+                  "type": "null"
+                },
+                {
+                  "$ref": "#/$defs/transition"
+                }
+              ]
+            },
+            "preserveScrollPosition": {
+              "type": "boolean"
+            },
+            "resetScrollPosition": {
+              "type": "boolean"
+            },
+            "resetInteractiveComponents": {
+              "type": "boolean"
+            },
+            "overlayRelativePosition": {
+              "$ref": "#/$defs/vector"
+            }
+          },
+          "required": [
+            "type",
+            "destinationId",
+            "navigation",
+            "transition"
+          ],
+          "additionalProperties": false
+        }
+      ]
+    },
+    "transition": {
+      "oneOf": [
+        {
+          "type": "object",
+          "properties": {
+            "type": {
+              "enum": [
+                "DISSOLVE",
+                "SMART_ANIMATE",
+                "SCROLL_ANIMATE"
+              ]
+            },
+            "duration": {
+              "description": "ms",
+              "$ref": "#/$defs/nonNegative"
+            },
+            "easing": {
+              "$ref": "#/$defs/easing"
+            }
+          },
+          "required": [
+            "type",
+            "duration",
+            "easing"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "type": {
+              "enum": [
+                "MOVE_IN",
+                "MOVE_OUT",
+                "PUSH",
+                "SLIDE_IN",
+                "SLIDE_OUT"
+              ]
+            },
+            "direction": {
+              "enum": [
+                "LEFT",
+                "RIGHT",
+                "TOP",
+                "BOTTOM"
+              ]
+            },
+            "matchLayers": {
+              "type": "boolean"
+            },
+            "duration": {
+              "description": "ms",
+              "$ref": "#/$defs/nonNegative"
+            },
+            "easing": {
+              "$ref": "#/$defs/easing"
+            }
+          },
+          "required": [
+            "type",
+            "direction",
+            "duration",
+            "easing"
+          ],
+          "additionalProperties": false
+        }
+      ]
+    },
+    "easing": {
+      "type": "object",
+      "properties": {
+        "type": {
+          "enum": [
+            "EASE_IN",
+            "EASE_OUT",
+            "EASE_IN_AND_OUT",
+            "LINEAR",
+            "EASE_IN_BACK",
+            "EASE_OUT_BACK",
+            "EASE_IN_AND_OUT_BACK",
+            "CUSTOM_CUBIC_BEZIER",
+            "GENTLE",
+            "QUICK",
+            "BOUNCY",
+            "SLOW",
+            "CUSTOM_SPRING"
+          ]
+        },
+        "easingFunctionCubicBezier": {
+          "type": "object",
+          "properties": {
+            "x1": {
+              "type": "number"
+            },
+            "y1": {
+              "type": "number"
+            },
+            "x2": {
+              "type": "number"
+            },
+            "y2": {
+              "type": "number"
+            }
+          },
+          "required": [
+            "x1",
+            "y1",
+            "x2",
+            "y2"
+          ],
+          "additionalProperties": false
+        },
+        "easingFunctionSpring": {
+          "type": "object",
+          "properties": {
+            "mass": {
+              "type": "number"
+            },
+            "stiffness": {
+              "type": "number"
+            },
+            "damping": {
+              "type": "number"
+            },
+            "initialVelocity": {
+              "type": "number"
+            }
+          },
+          "required": [
+            "mass",
+            "stiffness",
+            "damping"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "type"
+      ],
+      "additionalProperties": false,
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "CUSTOM_CUBIC_BEZIER"
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "easingFunctionCubicBezier"
+            ]
+          },
+          "else": {
+            "not": {
+              "required": [
+                "easingFunctionCubicBezier"
+              ]
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "CUSTOM_SPRING"
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "easingFunctionSpring"
+            ]
+          },
+          "else": {
+            "not": {
+              "required": [
+                "easingFunctionSpring"
+              ]
+            }
+          }
+        }
+      ]
+    }
+  }
+}

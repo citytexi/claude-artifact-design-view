@@ -1,0 +1,43 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/citytexi/claude-artifact-design-view/schema/1/component.schema.json",
+  "title": "Design view component",
+  "description": "components/<componentId>.json: one COMPONENT, or one COMPONENT_SET with its variants.",
+  "properties": {
+    "type": {
+      "enum": [
+        "COMPONENT",
+        "COMPONENT_SET"
+      ]
+    }
+  },
+  "required": [
+    "type"
+  ],
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "type": {
+            "const": "COMPONENT"
+          }
+        }
+      },
+      "then": {
+        "$ref": "node.schema.json#/$defs/componentNode"
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "type": {
+            "const": "COMPONENT_SET"
+          }
+        }
+      },
+      "then": {
+        "$ref": "node.schema.json#/$defs/componentSetNode"
+      }
+    }
+  ]
+}

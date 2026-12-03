@@ -14,6 +14,7 @@
 |------|------|------|
 | [repository-structure.md](repository-structure.md) | 최상위 디렉토리와 역할, 다른 프로젝트가 가져가는 것 | 0005, 0007, 0011, 0012 |
 | [data-contract.md](data-contract.md) | `design/` 폴더 형식, 파일별 역할, 스키마 규칙, 출처별 변환기 | 0001, 0002, 0003, 0004, 0008, 0009 |
+| [data-schema.md](data-schema.md) | 파일별 필드 명세, 1차 지원 노드 타입, 토큰 바인딩, Figma와 다른 점, `validate`가 검사할 파일 사이 규칙 | 0001, 0003, 0004, 0008 |
 | [build-and-publish.md](build-and-publish.md) | CLI 명령, `build` 단계, 확인 구조, 아티팩트 게시와 댓글 | 0005, 0006, 0007, 0010, 0011, 0012 |
 
 ADR과 architecture 문서는 서로 링크한다. 문서 frontmatter의 `related_adr`와 ADR의 `related_architecture`(문서 `id`)를 함께 고친다. 문서 `id`를 바꾸면 그 id를 적은 ADR도 고친다.
