@@ -1,0 +1,20 @@
+{
+  "id": "21:1",
+  "name": "Badge",
+  "type": "COMPONENT",
+  "componentPropertyDefinitions": {
+    "Show dot#2:0": { "type": "BOOLEAN", "defaultValue": true }
+  },
+  "absoluteBoundingBox": { "x": 0, "y": 200, "width": 24, "height": 24 },
+  "children": [
+    {
+      "id": "21:2",
+      "name": "Nested",
+      "type": "INSTANCE",
+      "componentId": "20:4",
+      "componentProperties": { "Size": { "type": "VARIANT", "value": "Small" } },
+      "absoluteBoundingBox": { "x": 0, "y": 200, "width": 24, "height": 24 },
+      "children": []
+    }
+  ]
+}

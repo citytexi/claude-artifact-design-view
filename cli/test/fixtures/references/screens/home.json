@@ -1,0 +1,67 @@
+{
+  "id": "10:1",
+  "name": "Home",
+  "type": "FRAME",
+  "absoluteBoundingBox": { "x": 0, "y": 0, "width": 375, "height": 812 },
+  "children": [
+    {
+      "id": "10:2",
+      "name": "Button",
+      "type": "INSTANCE",
+      "componentId": "20:2",
+      "componentProperties": {
+        "Size": { "type": "VARIANT", "value": "Large" },
+        "Label#1:0": { "type": "TEXT", "value": "Go" }
+      },
+      "overrides": [
+        { "id": "10:2", "overriddenFields": ["fills"] },
+        { "id": "I10:2;20:3", "overriddenFields": ["characters"] }
+      ],
+      "interactions": [
+        {
+          "trigger": { "type": "ON_CLICK" },
+          "actions": [{ "type": "NODE", "destinationId": "11:1", "navigation": "NAVIGATE", "transition": null }]
+        }
+      ],
+      "absoluteBoundingBox": { "x": 16, "y": 16, "width": 160, "height": 48 },
+      "children": [
+        {
+          "id": "I10:2;20:3",
+          "name": "Label",
+          "type": "TEXT",
+          "characters": "Go",
+          "style": {
+            "fontFamily": "Inter", "fontWeight": 600, "fontSize": 16,
+            "textAlignHorizontal": "CENTER", "textAlignVertical": "CENTER",
+            "letterSpacing": 0, "lineHeightPx": 24, "lineHeightUnit": "PIXELS"
+          },
+          "absoluteBoundingBox": { "x": 16, "y": 28, "width": 160, "height": 24 }
+        }
+      ]
+    },
+    {
+      "id": "10:3",
+      "name": "Greeting",
+      "type": "TEXT",
+      "characters": "Hi 👋",
+      "characterStyleOverrides": [0, 0, 0, 1, 1],
+      "styleOverrideTable": {
+        "1": { "fontWeight": 700, "fills": [{ "type": "IMAGE", "scaleMode": "FILL", "imageRef": "img/dot.png" }] }
+      },
+      "style": {
+        "fontFamily": "Inter", "fontWeight": 400, "fontSize": 16,
+        "textAlignHorizontal": "LEFT", "textAlignVertical": "TOP",
+        "letterSpacing": 0, "lineHeightPx": 24, "lineHeightUnit": "PIXELS"
+      },
+      "absoluteBoundingBox": { "x": 16, "y": 80, "width": 200, "height": 24 }
+    },
+    {
+      "id": "10:4",
+      "name": "Photo",
+      "type": "RECTANGLE",
+      "fills": [{ "type": "IMAGE", "scaleMode": "FILL", "imageRef": "img/dot.png" }],
+      "strokes": [{ "type": "SOLID", "color": { "r": 0, "g": 0, "b": 0, "a": 1 } }],
+      "absoluteBoundingBox": { "x": 16, "y": 120, "width": 100, "height": 100 }
+    }
+  ]
+}
