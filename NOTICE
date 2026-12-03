@@ -1,0 +1,8 @@
+claude-artifact-design-view
+Copyright 2026 citytexi
+
+This product is licensed under the Apache License, Version 2.0 (see LICENSE).
+
+It includes third-party skills under their own licenses. Their sources,
+licenses and notices are listed in .claude/skills/THIRD_PARTY.md and kept
+next to each skill.
