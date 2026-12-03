@@ -379,6 +379,26 @@ describe('token-binding', () => {
     expect(at(dir, 'token-alias')).toHaveLength(1);
   });
 
+  test('case A (whole-value): a typed alias whose target type differs is skipped', () => {
+    const dir = variant2(
+      variant('bind-a2', HOME, (d) => {
+        d.fills[0].boundVariables.color = '{space.x}';
+      }),
+      BASE,
+      (d) => {
+        d.space.x = { $type: 'dimension', $value: '{color.brand}' };
+      },
+    );
+    expect(bind(dir)).toEqual([]);
+    expect(
+      validateDesign(dir)
+        .diagnostics.filter((x) => x.rule === 'token-alias')
+        .map(({ file, pointer, message }) => ({ file, pointer, message })),
+    ).toEqual([
+      { file: BASE, pointer: '/space/x/$value', message: '{color.brand} has $type color, expected dimension' },
+    ]);
+  });
+
   test('case B: a target token-type reports is skipped, also through an alias hop', () => {
     const dir = variant2(withBindings('bind-b', { opacity: '{space.bad}', itemSpacing: '{space.via}' }), BASE, (d) => {
       d.space.bad = { $value: '12px' };
