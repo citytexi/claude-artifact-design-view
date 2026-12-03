@@ -1,0 +1,7 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/citytexi/claude-artifact-design-view/schema/1/screen.schema.json",
+  "title": "Design view screen",
+  "description": "screens/<screenId>.json: one top-level FRAME of a page, with its whole subtree.",
+  "$ref": "node.schema.json#/$defs/frameNode"
+}

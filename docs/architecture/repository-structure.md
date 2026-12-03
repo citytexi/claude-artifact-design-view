@@ -22,11 +22,11 @@ tags: [architecture, structure]
 
 ## 최상위 디렉토리
 
-구현 전: 아래 표에서 `docs/`, `.claude/`, `.github/` 외에는 아직 없다. 디렉토리를 만들면 이 표와 대조하고 `verified`를 채운다.
+구현 전: 아래 표에서 `schema/`, `docs/`, `.claude/`, `.github/` 외에는 아직 없다. 디렉토리를 만들면 이 표와 대조하고 `verified`를 채운다.
 
 | 경로 | 역할 | 관련 ADR |
 |---|---|---|
-| `schema/` | JSON Schema. 이 키트의 데이터 계약(`document.schema.json`, `screen.schema.json`, `component.schema.json`) | 0001, 0003 |
+| `schema/` | JSON Schema. 이 키트의 데이터 계약(`document.schema.json`, `screen.schema.json`, `component.schema.json`, 공통 노드 정의 `node.schema.json`)과 `vendor/dtcg/`(DTCG 공식 스키마 복사본). 필드 명세: [data-schema.md](data-schema.md) | 0001, 0003, 0013 |
 | `viewer/` | 뷰어 소스. 캔버스, 레이어 패널, 속성 패널, 디자인 시스템 뷰, 프로토타입 모드, 댓글 | 0006, 0008 |
 | `cli/` | npm 패키지. `validate`, `build`, `migrate`, `layout`, `import-figma` | 0007, 0011 |
 | `fixtures/` | 검증 갤러리용 경우별 데이터와 기대값 | 0012 |
