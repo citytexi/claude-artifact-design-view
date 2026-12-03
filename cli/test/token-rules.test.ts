@@ -363,6 +363,31 @@ describe('token-binding', () => {
     expect(bind(dir)).toEqual([]);
   });
 
+  test('a binding to an alias whose target is missing is left to token-alias', () => {
+    const dir = variant2(withBindings('bind-gone', { itemSpacing: '{space.x}' }), BASE, (d) => {
+      d.space.x = { $value: '{space.gone}' };
+    });
+    expect(bind(dir)).toEqual([]);
+    expect(at(dir, 'token-alias')).toEqual([{ file: BASE, pointer: '/space/x/$value', rule: 'token-alias' }]);
+  });
+
+  test('case A: a target token-alias reports is skipped even when its type resolves', () => {
+    const dir = variant2(withBindings('bind-a', { itemSpacing: '{elevation.card}' }), BASE, (d) => {
+      d.elevation.card.$value.color = '{space.sm}';
+    });
+    expect(bind(dir)).toEqual([]);
+    expect(at(dir, 'token-alias')).toHaveLength(1);
+  });
+
+  test('case B: a target token-type reports is skipped, also through an alias hop', () => {
+    const dir = variant2(withBindings('bind-b', { opacity: '{space.bad}', itemSpacing: '{space.via}' }), BASE, (d) => {
+      d.space.bad = { $value: '12px' };
+      d.space.via = { $value: '{space.bad}' };
+    });
+    expect(bind(dir)).toEqual([]);
+    expect(at(dir, 'token-type').length).toBeGreaterThan(0);
+  });
+
   test('no token files at all: every binding is not found', () => {
     const dir = copyFixture('tokens', 'token-rules-bind-notokens');
     rmSync(join(dir, 'tokens'), { recursive: true });

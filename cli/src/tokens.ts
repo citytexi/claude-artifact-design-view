@@ -353,7 +353,14 @@ function pathConflicts(c: Combination, tokensByFile: Map<string, FlatToken[]>): 
 }
 
 export type Resolved =
-  | { ok: true; token: FlatToken; type: TokenType; value: unknown }
+  | {
+      ok: true;
+      token: FlatToken;
+      type: TokenType;
+      value: unknown;
+      /** Every definition the resolution visited: the target, each alias hop and inner alias. */
+      chain: FlatToken[];
+    }
   | {
       ok: false;
       reason: 'missing' | 'cycle' | 'untyped';
@@ -372,12 +379,14 @@ export type Resolved =
  */
 export function resolveRef(c: Combination, ref: string, from?: FlatToken): Resolved {
   const stack: FlatToken[] = from ? [from] : [];
+  const chain: FlatToken[] = [];
   let origin = from;
 
   const follow = (r: string, depth: number): Resolved => {
     const target = c.tokens.get(r.slice(1, -1));
     if (!target) return { ok: false, reason: 'missing', direct: depth === 0 };
     origin ??= target;
+    if (!chain.includes(target)) chain.push(target);
     if (stack.includes(target)) return { ok: false, reason: 'cycle', direct: target === origin };
     stack.push(target);
     const out = resolveToken(target, depth);
@@ -389,7 +398,7 @@ export function resolveRef(c: Combination, ref: string, from?: FlatToken): Resol
     if (isAlias(t.value)) {
       const r = follow(t.value, depth + 1);
       if (!r.ok) return r;
-      return { ok: true, token: t, type: t.type ?? r.type, value: r.value };
+      return { ok: true, token: t, type: t.type ?? r.type, value: r.value, chain };
     }
     if (t.type === undefined) return { ok: false, reason: 'untyped', direct: depth === 0 };
     let failed: Resolved | undefined;
@@ -408,7 +417,7 @@ export function resolveRef(c: Combination, ref: string, from?: FlatToken): Resol
       return v;
     };
     const value = substitute(t.value);
-    return failed ?? { ok: true, token: t, type: t.type, value };
+    return failed ?? { ok: true, token: t, type: t.type, value, chain };
   };
 
   return follow(ref, 0);

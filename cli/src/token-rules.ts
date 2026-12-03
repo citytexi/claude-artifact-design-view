@@ -9,6 +9,8 @@ import {
   isAlias,
   resolveRef,
   resolveTokens,
+  type Combination,
+  type FlatToken,
   type TokenProblem,
 } from './tokens.js';
 import type { ValidationRule } from './validate.js';
@@ -37,23 +39,26 @@ export const tokenPathRule: ValidationRule = problemsOf('token-path');
 export const tokenTypeRule: ValidationRule = (src: ValidSource) => {
   const out: Diagnostic[] = [];
   for (const { file, data } of src.tokens) {
-    const { tokens } = flattenTokens(file, data);
-    for (const t of tokens) {
-      const obj = lookup(data, t.pointer);
-      if (typeof obj.$type === 'string') continue;
-      if (t.type === undefined) {
-        if (!isAlias(t.value)) {
-          out.push({ file, pointer: t.pointer, message: 'token has no $type', rule: 'token-type' });
-        }
-        continue;
-      }
-      for (const e of validateDtcgToken({ ...obj, $type: t.type })) {
-        out.push({ file, pointer: t.pointer + e.pointer, message: e.message, rule: 'token-type' });
-      }
-    }
+    for (const t of flattenTokens(file, data).tokens) out.push(...typeProblems(data, t));
   }
   return out;
 };
+
+/** What `token-type` reports at one token. */
+function typeProblems(data: unknown, t: FlatToken): Diagnostic[] {
+  const file = t.file;
+  const obj = lookup(data, t.pointer);
+  if (typeof obj.$type === 'string') return [];
+  if (t.type === undefined) {
+    return isAlias(t.value) ? [] : [{ file, pointer: t.pointer, message: 'token has no $type', rule: 'token-type' }];
+  }
+  return validateDtcgToken({ ...obj, $type: t.type }).map((e) => ({
+    file,
+    pointer: t.pointer + e.pointer,
+    message: e.message,
+    rule: 'token-type' as const,
+  }));
+}
 
 function lookup(data: unknown, ptr: string): Record<string, unknown> {
   let cur = data as Record<string, unknown>;
@@ -75,23 +80,38 @@ export const tokenAliasRule: ValidationRule = (src) => {
   return byCombination(r.combinations, (c) => {
     const out: TokenProblem[] = [];
     for (const file of new Set(c.files)) {
-      for (const t of r.tokensByFile.get(file)!) {
-        for (const site of aliasSites(t)) {
-          const res = resolveRef(c, site.ref, t);
-          let message: string | undefined;
-          if (!res.ok) {
-            if (res.direct && res.reason === 'missing') message = `token not found: ${site.ref}`;
-            else if (res.direct && res.reason === 'cycle') message = `alias cycle through ${site.ref}`;
-          } else if (site.expected !== undefined && res.type !== site.expected) {
-            message = `${site.ref} has $type ${res.type}, expected ${site.expected}`;
-          }
-          if (message) out.push({ rule: 'token-alias', file, pointer: site.pointer, message });
-        }
-      }
+      for (const t of r.tokensByFile.get(file)!) out.push(...aliasProblems(c, t));
     }
     return out;
   }).map(({ file, pointer, message, rule }) => ({ file, pointer, message, rule }));
 };
+
+/** What `token-alias` reports at one definition, checked against combination `c`. */
+function aliasProblems(c: Combination, t: FlatToken): TokenProblem[] {
+  const out: TokenProblem[] = [];
+  for (const site of aliasSites(t)) {
+    const res = resolveRef(c, site.ref, t);
+    let message: string | undefined;
+    if (!res.ok) {
+      if (res.direct && res.reason === 'missing') message = `token not found: ${site.ref}`;
+      else if (res.direct && res.reason === 'cycle') message = `alias cycle through ${site.ref}`;
+    } else if (site.expected !== undefined && res.type !== site.expected) {
+      message = `${site.ref} has $type ${res.type}, expected ${site.expected}`;
+    }
+    if (message) out.push({ rule: 'token-alias', file: t.file, pointer: site.pointer, message });
+  }
+  return out;
+}
+
+/**
+ * True when `token-type` reports the definition, or `token-alias` reports it in combination `c`.
+ * Rules that read a reference's target skip a target whose chain holds such a definition: that
+ * definition's own report covers the problem.
+ */
+export function isBrokenToken(src: ValidSource, c: Combination, t: FlatToken): boolean {
+  const data = src.tokens.find((f) => f.file === t.file)!.data;
+  return typeProblems(data, t).length > 0 || aliasProblems(c, t).length > 0;
+}
 
 /**
  * 8. Binding references: missing in some combination, target $type not accepted at the bound
@@ -121,6 +141,8 @@ export const tokenBindingRule: ValidationRule = (src) => {
       let message: string | undefined;
       if (!res.ok) {
         if (res.direct && res.reason === 'missing') message = `token not found: ${b.ref}`;
+      } else if (res.chain.some((t) => isBrokenToken(src, c, t))) {
+        continue;
       } else if (!b.allowed.includes(res.type)) {
         message = `${b.ref} has $type ${res.type}; ${b.key} needs ${b.allowed.join(' or ')}`;
       }

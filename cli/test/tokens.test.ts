@@ -143,6 +143,11 @@ describe('merge and alias resolution', () => {
     expect(resolveRef(dark, '{color.surface}')).toMatchObject({ ok: true, type: 'color', value: brand(0.75) });
   });
 
+  test('chain lists every definition visited', () => {
+    const r1 = resolveRef(dark, '{color.surface}');
+    expect(r1.ok && r1.chain.map((t) => t.path)).toEqual(['color.surface', 'color.brand']);
+  });
+
   test('missing and cycle', () => {
     expect(resolveRef(dark, '{color.nope}')).toMatchObject({ ok: false, reason: 'missing' });
     expect(resolveRef(dark, '{color.a}')).toMatchObject({ ok: false, reason: 'cycle' });
