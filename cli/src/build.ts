@@ -1,5 +1,14 @@
 import { createHash } from 'node:crypto';
-import { copyFileSync, existsSync, mkdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
+import {
+  copyFileSync,
+  existsSync,
+  lstatSync,
+  mkdirSync,
+  readFileSync,
+  realpathSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { canonicalJson } from './canonical.js';
 import type { Diagnostic } from './diagnostics.js';
@@ -34,6 +43,10 @@ export const DEFAULT_LIMITS: Limits = {
 };
 
 const PLACEHOLDER = '<!--DESIGN_DATA-->';
+
+/** Marker file in the output directory: its presence means index.html and assets/ belong to design-view. */
+export const BUILD_MARKER = '.design-view-build';
+const MARKER_TEXT = 'created by design-view build; safe to delete with index.html and assets/\n';
 const DEFAULT_TEMPLATE = new URL('../templates/viewer.html', import.meta.url);
 
 /** Execution error (not a design problem): the CLI exits with code 2. */
@@ -92,6 +105,8 @@ function formatLimit(bytes: number): string {
   return bytes > 0 && bytes % MiB === 0 ? `${bytes / MiB} MiB` : `${bytes} B`;
 }
 
+// Limits count only what build writes (index.html + assets/). Other files the user keeps in
+// the output directory are not counted, and neither is the ownership marker.
 function checkLimits(htmlBytes: number, src: DesignSource, limits: Limits): Diagnostic[] {
   const found: Diagnostic[] = [];
   const limit = (file: string, message: string) => found.push({ file, pointer: '', rule: 'limit', message });
@@ -134,6 +149,20 @@ function realPath(p: string): string {
   return join(realpathSync.native(cur), ...tail);
 }
 
+/** True when `p` exists as any entry, including a dangling symlink. */
+function present(p: string): boolean {
+  return lstatSync(p, { throwIfNoEntry: false }) !== undefined;
+}
+
+/** Refuses to replace an index.html or assets/ that a previous design-view build did not create. */
+function guardOwnership(outDir: string, targets: string[]): void {
+  if (present(join(outDir, BUILD_MARKER))) return;
+  const foreign = targets.find(present);
+  if (foreign !== undefined) {
+    throw new BuildError(`refusing to overwrite ${foreign} not created by design-view (remove it or choose another --out)`);
+  }
+}
+
 /** Refuses output locations whose write or removal would touch the design source. */
 function guardOutDir(designDir: string, outDir: string, outArg: string): void {
   const design = realPath(designDir);
@@ -173,6 +202,7 @@ export function buildDesign(
 
   const htmlPath = join(outDir, 'index.html');
   const assetsDir = join(outDir, 'assets');
+  guardOwnership(outDir, [htmlPath, assetsDir]);
   mkdirSync(outDir, { recursive: true });
   rmSync(htmlPath, { force: true });
   rmSync(assetsDir, { recursive: true, force: true });
@@ -182,5 +212,6 @@ export function buildDesign(
     mkdirSync(dirname(dest), { recursive: true });
     copyFileSync(a.absPath, dest);
   }
+  writeFileSync(join(outDir, BUILD_MARKER), MARKER_TEXT);
   return { diagnostics: [], payload };
 }

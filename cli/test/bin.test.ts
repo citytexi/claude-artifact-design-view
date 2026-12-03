@@ -8,9 +8,21 @@ import { copyFixture, fixturePath } from './helpers.js';
 
 const binPath = fileURLToPath(new URL('../dist/bin.js', import.meta.url));
 
-function run(...args: string[]) {
-  const r = spawnSync(process.execPath, [binPath, ...args], { encoding: 'utf8' });
+function runIn(cwd: string | undefined, args: string[], bin = binPath) {
+  const r = spawnSync(process.execPath, [bin, ...args], { encoding: 'utf8', cwd });
   return { code: r.status, out: r.stdout, err: r.stderr };
+}
+
+function run(...args: string[]) {
+  return runIn(undefined, args);
+}
+
+/** A fresh, empty directory under test/.tmp. */
+function tmpDir(name: string): string {
+  const dir = join(fixturePath('.'), '..', '.tmp', name);
+  rmSync(dir, { recursive: true, force: true });
+  mkdirSync(dir, { recursive: true });
+  return dir;
 }
 
 function brokenDesign(name: string): string {
@@ -67,6 +79,22 @@ test('build valid → 0, files exist', () => {
   expect(r.code).toBe(0);
   expect(r.out).toMatch(/^Built .*index\.html \(dataVersion [0-9a-f]{12}\)\n$/);
   expect(existsSync(join(out, 'index.html'))).toBe(true);
+});
+
+test('build default --out is <cwd>/dist', () => {
+  const cwd = tmpDir('bin-cwd-default');
+  const r = runIn(cwd, ['build', fixturePath('valid')]);
+  expect(r.code).toBe(0);
+  expect(existsSync(join(cwd, 'dist', 'index.html'))).toBe(true);
+  expect(existsSync(join(cwd, 'dist', 'assets', 'img', 'dot.png'))).toBe(true);
+});
+
+test('build relative --out resolves against cwd', () => {
+  const cwd = tmpDir('bin-cwd-relative');
+  const r = runIn(cwd, ['build', fixturePath('valid'), '--out', 'site/out']);
+  expect(r.code).toBe(0);
+  expect(existsSync(join(cwd, 'site', 'out', 'index.html'))).toBe(true);
+  expect(existsSync(join(cwd, 'dist'))).toBe(false);
 });
 
 test('build invalid → 1, nothing written', () => {

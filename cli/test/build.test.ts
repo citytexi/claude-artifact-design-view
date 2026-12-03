@@ -13,6 +13,7 @@ import { validateDesign } from '../src/validate.js';
 import { copyFixture, fixturePath, writeJson } from './helpers.js';
 
 const MiB = 1024 * 1024;
+const MARKER = '.design-view-build';
 
 function payloadOf(dir: string) {
   return buildPayload(validateDesign(dir).source);
@@ -129,22 +130,61 @@ test('two builds are byte-identical', () => {
 
 test('writes index.html and assets, keeps other files in out', () => {
   const { design, out } = sandbox('build-write');
-  mkdirSync(join(out, 'assets'), { recursive: true });
+  mkdirSync(out, { recursive: true });
   writeFileSync(join(out, 'keep.txt'), 'keep');
-  writeFileSync(join(out, 'assets/old.png'), 'old');
-  writeFileSync(join(out, 'index.html'), 'old');
 
   const { diagnostics, payload } = buildDesign(design, { outDir: out });
   expect(diagnostics).toEqual([]);
   expect(payload?.assets).toEqual(['img/dot.png']);
 
   expect(readFileSync(join(out, 'keep.txt'), 'utf8')).toBe('keep');
-  expect(existsSync(join(out, 'assets/old.png'))).toBe(false);
   expect(readFileSync(join(out, 'assets/img/dot.png')).equals(
     readFileSync(join(design, 'assets/img/dot.png')),
   )).toBe(true);
   const html = readFileSync(join(out, 'index.html'), 'utf8');
   expect(JSON.parse(scriptJson(html)).dataVersion).toBe(payload?.dataVersion);
+});
+
+test('fresh out gets the ownership marker', () => {
+  const { design, out } = sandbox('build-marker-fresh');
+  expect(buildDesign(design, { outDir: out }).diagnostics).toEqual([]);
+  expect(readdirSync(out).sort()).toEqual([MARKER, 'assets', 'index.html']);
+  expect(readFileSync(join(out, MARKER), 'utf8')).toMatch(/design-view build/);
+});
+
+test('rebuild over own output removes stale assets', () => {
+  const { design, out } = sandbox('build-marker-rebuild');
+  expect(buildDesign(design, { outDir: out }).diagnostics).toEqual([]);
+  writeFileSync(join(out, 'assets/stale.png'), 'old');
+  writeFileSync(join(out, 'keep.txt'), 'keep');
+  expect(buildDesign(design, { outDir: out }).diagnostics).toEqual([]);
+  expect(existsSync(join(out, 'assets/stale.png'))).toBe(false);
+  expect(existsSync(join(out, 'assets/img/dot.png'))).toBe(true);
+  expect(existsSync(join(out, MARKER))).toBe(true);
+  expect(readFileSync(join(out, 'keep.txt'), 'utf8')).toBe('keep');
+});
+
+test('user assets/ without marker throws BuildError and is kept', () => {
+  const { design, out } = sandbox('build-marker-user-assets');
+  mkdirSync(join(out, 'assets'), { recursive: true });
+  writeFileSync(join(out, 'assets/logo.svg'), '<svg/>');
+  expect(() => buildDesign(design, { outDir: out })).toThrow(
+    new BuildError(`refusing to overwrite ${join(out, 'assets')} not created by design-view (remove it or choose another --out)`),
+  );
+  expect(readFileSync(join(out, 'assets/logo.svg'), 'utf8')).toBe('<svg/>');
+  expect(readdirSync(out)).toEqual(['assets']);
+});
+
+test('user index.html without marker throws BuildError and is kept', () => {
+  const { design, out } = sandbox('build-marker-user-html');
+  mkdirSync(out, { recursive: true });
+  writeFileSync(join(out, 'index.html'), 'mine');
+  writeFileSync(join(out, 'assets'), 'also mine');
+  expect(() => buildDesign(design, { outDir: out })).toThrow(
+    new BuildError(`refusing to overwrite ${join(out, 'index.html')} not created by design-view (remove it or choose another --out)`),
+  );
+  expect(readFileSync(join(out, 'index.html'), 'utf8')).toBe('mine');
+  expect(readFileSync(join(out, 'assets'), 'utf8')).toBe('also mine');
 });
 
 test('each limit fails with limit diagnostic and writes nothing', () => {
@@ -259,7 +299,7 @@ test('sibling dir sharing a name prefix is not inside design dir', () => {
 test('out as parent of design dir only replaces index.html and assets', () => {
   const { root, design } = sandbox('build-out-parent');
   expect(buildDesign(design, { outDir: root }).diagnostics).toEqual([]);
-  expect(readdirSync(root).sort()).toEqual(['assets', 'design', 'index.html']);
+  expect(readdirSync(root).sort()).toEqual([MARKER, 'assets', 'design', 'index.html']);
   expect(validateDesign(design).diagnostics).toEqual([]);
   expect(existsSync(join(design, 'assets/img/dot.png'))).toBe(true);
 });
