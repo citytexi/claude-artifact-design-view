@@ -3,11 +3,11 @@ id: data-schema
 title: 데이터 스키마 명세
 category: architecture
 status: living
-verified:
+verified: 2026-12-03
 related_spec: docs/superpowers/specs/2026-12-03-design-view-kit-design.md (4.1–4.4, 4.8, 7)
 related_adr: [ADR-0001, ADR-0003, ADR-0004, ADR-0008, ADR-0013]
 related_architecture: [data-contract]
-related_code: schema/node.schema.json, schema/screen.schema.json, schema/component.schema.json, schema/document.schema.json, schema/vendor/dtcg/
+related_code: schema/node.schema.json, schema/screen.schema.json, schema/component.schema.json, schema/document.schema.json, schema/vendor/dtcg/, cli/src/structure.ts structureRules
 tags: [architecture, data, schema]
 ---
 
@@ -205,19 +205,20 @@ Figma REST `Interaction` 형태다: `{ trigger, actions[] }`.
 ## 스키마 밖에서 `validate`가 검사할 것
 
 JSON Schema는 파일 하나만 본다. 아래는 파일 사이 규칙이라 CLI `validate`(#6)가 검사한다.
+괄호 안은 진단의 `rule` 값이다. 규칙은 로드·스키마 오류가 없을 때만 돈다(`cli/src/structure.ts` `structureRules`).
 
-1. `pages[].screens[]`마다 `screens/<id>.json`이 있고, `screens/`의 파일은 모두 어느 페이지에 들어 있다.
-2. 노드 id가 모든 화면·컴포넌트에서 유일하다.
-3. `flowStartingPoints[].nodeId`가 그 페이지 화면의 루트 `FRAME` id다.
-4. `NODE` action의 `destinationId`가 있는 노드다. `NAVIGATE`·`OVERLAY`·`SWAP`이면 화면 루트 `FRAME`이다.
-5. `INSTANCE.componentId`가 `components/`의 `COMPONENT` id다.
-6. `INSTANCE.componentProperties`의 키와 타입이 메인 컴포넌트(또는 그 `COMPONENT_SET`)의 `componentPropertyDefinitions`와 맞다. `VARIANT` 값은 `variantOptions` 안에 있다.
-7. `overrides[].id`가 그 인스턴스 하위 트리의 노드다.
+1. `pages[].screens[]`마다 `screens/<id>.json`이 있고, `screens/`의 파일은 모두 어느 페이지에 들어 있다. 한 화면은 한 페이지에만 들어간다. (`screen-files`)
+2. 노드 id가 모든 화면·컴포넌트에서 유일하다. (`node-id`)
+3. `flowStartingPoints[].nodeId`가 그 페이지 화면의 루트 `FRAME` id다. (`flow-start`)
+4. `NODE` action의 `destinationId`가 있는 노드다. `NAVIGATE`·`OVERLAY`·`SWAP`이면 화면 루트 `FRAME`이다. (`destination`)
+5. `INSTANCE.componentId`가 `components/`의 `COMPONENT` id다. 파일 루트 `COMPONENT`이거나 루트 `COMPONENT_SET`의 variant다. (`component-ref`)
+6. `INSTANCE.componentProperties`의 키와 타입이 메인 컴포넌트(variant면 그 `COMPONENT_SET`)의 `componentPropertyDefinitions`와 맞다. `VARIANT` 값은 `variantOptions` 안에 있다. 정의된 속성을 인스턴스가 생략하는 것은 오류가 아니다(생략은 기본값). (`component-props`)
+7. `overrides[].id`가 그 인스턴스 하위 트리의 노드다. 인스턴스 자신도 포함한다. (`override-id`)
 8. 모든 토큰 참조가 Resolver의 모든 컨텍스트 조합에서 해석된다. 참조한 토큰의 `$type`이 바인딩 위치와 맞는다(Paint `color` → `color`, 치수 필드 → `dimension` 또는 `number`, `fontFamily` → `fontFamily` 등).
 9. 바인딩된 필드의 원래 값이 Resolver 기본 컨텍스트의 해석값과 같다.
 10. 토큰의 `$value`가 그룹에서 상속된 `$type`에 맞다. DTCG 공식 스키마는 토큰 자신에 적힌 `$type`만 검사하고 그룹에서 상속된 `$type`은 검사하지 않는다.
-11. `characterStyleOverrides`의 길이가 `characters`의 UTF-16 길이 이하이고, 0이 아닌 값마다 `styleOverrideTable`에 키가 있다.
-12. `imageRef` 파일이 `design/assets/`에 있다.
+11. `characterStyleOverrides`의 길이가 `characters`의 UTF-16 길이 이하이고, 0이 아닌 값마다 `styleOverrideTable`에 키가 있다. (`text-style`)
+12. `imageRef` 파일이 `design/assets/`에 있다. 노드 `fills`·`strokes`와 `styleOverrideTable`의 `fills`를 본다. 경로는 대소문자까지 정확히 같아야 한다. (`image-ref`)
 13. 자식의 `absoluteBoundingBox`가 부모 밖으로 나가는 것은 오류가 아니다(Figma에서도 가능). 검사하지 않는다.
 
 ## 스키마 버전
