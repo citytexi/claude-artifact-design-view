@@ -201,7 +201,7 @@ Figma REST `Interaction` 형태다: `{ trigger, actions[] }`.
 | 토큰 파일 | 토큰, 그룹, 그룹 `$type` 상속(같은 파일 안), `$description`, `$extensions`, `$deprecated`. 별칭은 `$value` 전체이거나 복합 값의 하위 필드·배열 항목이 중괄호 참조인 경우 | 토큰의 `$ref`, 값 안의 `{ "$ref": ... }`, 그룹 `$extends`, `$root` |
 | Resolver | `sets.<name>.sources[]`와 `modifiers.<name>.contexts.<ctx>[]`의 `{ "$ref": "<파일>" }` 또는 `{ "$ref": "#/sets/<name>" }`. `resolutionOrder[]`의 `{ "$ref": "#/sets/<name>" }` 또는 `{ "$ref": "#/modifiers/<name>" }` | 인라인 토큰 소스, `resolutionOrder`의 인라인 set·modifier, 위 형태가 아닌 `$ref`(URL, `tokens/` 밖 경로, `#/sets/x/...`처럼 더 깊은 포인터) |
 
-- 파일을 가리키는 `$ref`는 `tokens/` 안의 파일 이름 하나다. `.tokens.json`으로 끝나고 그 앞에 이름이 있으며, 경로 구분자(`/`, `\`), `..`, `:`, `#`를 담지 않는다(예: `base.tokens.json`, `Base.tokens.json`). 로더가 읽는 토큰 파일 이름과 같은 범위다. 그 밖의 값은 `token-unsupported`, 형태는 맞는데 파일이 없으면 `resolver`다.
+- 파일을 가리키는 `$ref`는 `tokens/` 안의 파일 이름 하나다. `.tokens.json`으로 끝나고 그 앞에 이름이 있으며, 경로 구분자(`/`, `\`), `..`, `:`, `#`를 담지 않는다(예: `base.tokens.json`, `Base.tokens.json`). 로더는 `.tokens.json`으로 끝나는 이름을 모두 읽지만, 이 문자를 담은 파일은 `$ref`로 가리킬 수 없다. 그 밖의 값은 `token-unsupported`, 형태는 맞는데 파일이 없으면 `resolver`다.
 - 범위는 필요할 때 하나씩 연다. 범위 밖 기능을 쓰는 데이터가 생기면 이 표와 `cli/src/tokens.ts`를 함께 고친다.
 
 ### 해석 방법
