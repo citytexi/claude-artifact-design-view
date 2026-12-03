@@ -1,5 +1,8 @@
+import { relative } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import type { ErrorObject } from 'ajv';
 import { expect, test } from 'vitest';
-import { createSchemaValidator } from '../src/schemas.js';
+import { cleanErrors, createSchemaValidator } from '../src/schemas.js';
 
 const v = createSchemaValidator();
 const box = { x: 0, y: 0, width: 1, height: 1 };
@@ -134,4 +137,46 @@ test('duplicate (pointer, message) pairs are removed', () => {
   const d = v.validate('screen', 's', { ...frame, children: [{ id: '1:2', name: 'S', type: 'SECTION', absoluteBoundingBox: box }] });
   const keys = d.map((x) => `${x.pointer}\0${x.message}`);
   expect(new Set(keys).size).toBe(keys.length);
+});
+
+test('relative schemaDir string resolves against cwd', () => {
+  // './' prefix matters: join() normalizes it away, which once broke $id lookup.
+  const rel = `./${relative(process.cwd(), fileURLToPath(new URL('../schema/', import.meta.url)))}`;
+  const r = createSchemaValidator(rel);
+  expect(r.validate('screen', 's', frame)).toEqual([]);
+  expect(r.validate('tokens', 't', { color: { primary: { $type: 'color', $value: 'red' } } }).length).toBeGreaterThan(0);
+});
+
+function err(keyword: string, instancePath: string, message: string, params: Record<string, unknown> = {}): ErrorObject {
+  return { keyword, instancePath, schemaPath: `#/${keyword}`, params, message };
+}
+
+test('lone wrapper at its path is kept', () => {
+  expect(cleanErrors([err('anyOf', '/a', 'must match a schema in anyOf'), err('type', '/b', 'must be string')], {})).toEqual([
+    { pointer: '/a', message: 'must match a schema in anyOf' },
+    { pointer: '/b', message: 'must be string' },
+  ]);
+});
+
+test('oneOf matching several branches is kept beside other errors at the same path', () => {
+  const d = cleanErrors(
+    [
+      err('oneOf', '/a', 'must match exactly one schema in oneOf', { passingSchemas: [0, 1] }),
+      err('required', '/a', "must have required property 'x'"),
+    ],
+    {},
+  );
+  expect(d).toContainEqual({ pointer: '/a', message: 'must match exactly one schema in oneOf' });
+  expect(d).toContainEqual({ pointer: '/a', message: "must have required property 'x'" });
+});
+
+test('oneOf matching no branch is dropped beside its branch errors', () => {
+  const d = cleanErrors(
+    [
+      err('oneOf', '/a', 'must match exactly one schema in oneOf', { passingSchemas: null }),
+      err('type', '/a', 'must be string'),
+    ],
+    {},
+  );
+  expect(d).toEqual([{ pointer: '/a', message: 'must be string' }]);
 });

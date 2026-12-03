@@ -1,5 +1,5 @@
 import { readdirSync, readFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { Ajv, type AnySchemaObject, type ErrorObject, type ValidateFunction } from 'ajv';
 import { Ajv2020 } from 'ajv/dist/2020.js';
@@ -44,7 +44,7 @@ function listJson(dir: string): string[] {
 export function createSchemaValidator(
   schemaDir: string | URL = new URL('../schema/', import.meta.url),
 ): SchemaValidator {
-  const dir = typeof schemaDir === 'string' ? schemaDir : fileURLToPath(schemaDir);
+  const dir = resolve(typeof schemaDir === 'string' ? schemaDir : fileURLToPath(schemaDir));
 
   // strictTypes is off for the kit schemas only: they put `properties`/`required` in `if`
   // branches and trait fragments without `type: "object"` (the type is fixed by the node
@@ -64,7 +64,7 @@ export function createSchemaValidator(
   for (const path of listJson(join(dir, DTCG_DIR))) {
     const schema = readSchema(path);
     dtcg.addSchema(schema);
-    ids.set(path.slice(dir.length).replace(/^[\\/]/, ''), schema.$id as string);
+    ids.set(relative(dir, path), schema.$id as string);
   }
 
   const validators = {} as Record<FileKind, ValidateFunction>;
@@ -106,13 +106,17 @@ function valueAt(data: unknown, pointer: string): unknown {
   return cur;
 }
 
-function cleanErrors(errors: ErrorObject[], data: unknown): { pointer: string; message: string }[] {
+export function cleanErrors(errors: ErrorObject[], data: unknown): { pointer: string; message: string }[] {
   // 1. `if` errors only restate a failed `then`; the real cause is reported under the `then` path.
   const kept = errors.filter((e) => e.keyword !== 'if');
 
   // 2. allOf/anyOf/oneOf wrappers are dropped only when another error exists at the same path.
-  const hasOther = new Set(kept.filter((e) => !WRAPPERS.has(e.keyword)).map((e) => e.instancePath));
-  const real = kept.filter((e) => !(WRAPPERS.has(e.keyword) && hasOther.has(e.instancePath)));
+  //    A oneOf that failed because several branches matched (passingSchemas set) has no branch
+  //    errors behind it, so it is the real error and always stays.
+  const isWrapper = (e: ErrorObject) =>
+    WRAPPERS.has(e.keyword) && !(e.keyword === 'oneOf' && e.params.passingSchemas != null);
+  const hasOther = new Set(kept.filter((e) => !isWrapper(e)).map((e) => e.instancePath));
+  const real = kept.filter((e) => !(isWrapper(e) && hasOther.has(e.instancePath)));
 
   // 3. Messages.
   const out: { pointer: string; message: string }[] = [];
