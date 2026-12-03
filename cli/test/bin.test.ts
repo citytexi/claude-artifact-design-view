@@ -1,6 +1,6 @@
 import { spawnSync } from 'node:child_process';
-import { existsSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { cpSync, existsSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { expect, test } from 'vitest';
 import type { Diagnostic } from '../src/diagnostics.js';
@@ -126,6 +126,16 @@ test('unexpected fs error → 2, one line, no stack', () => {
   writeFileSync(out, 'i am a file');
   const r = run('build', fixturePath('valid'), '--out', out);
   expect(r.code).toBe(2);
+  expect(r.err).toMatch(/^error: /);
+  expect(r.err.trimEnd().split('\n')).toHaveLength(1);
+});
+
+test('missing schema copy → 2, one error line, no stack', () => {
+  const root = tmpDir('bin-no-schema');
+  cpSync(dirname(binPath), join(root, 'dist'), { recursive: true });
+  const r = runIn(undefined, ['validate', fixturePath('valid')], join(root, 'dist', 'bin.js'));
+  expect(r.code).toBe(2);
+  expect(r.out).toBe('');
   expect(r.err).toMatch(/^error: /);
   expect(r.err.trimEnd().split('\n')).toHaveLength(1);
 });
