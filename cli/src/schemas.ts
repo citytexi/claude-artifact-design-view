@@ -90,6 +90,24 @@ export function createSchemaValidator(
   };
 }
 
+const TOKEN_SCHEMA_ID = 'https://www.designtokens.org/schemas/2025.10/format/token.json';
+let tokenValidator: ValidateFunction | undefined;
+
+/** Validates one DTCG token object with the official `format/token.json` schema. */
+export function validateDtcgToken(token: unknown): Array<{ pointer: string; message: string }> {
+  if (tokenValidator === undefined) {
+    const dir = fileURLToPath(new URL('../schema/', import.meta.url));
+    const ajv = new Ajv({ allErrors: true });
+    addFormats.default(ajv);
+    for (const path of listJson(join(dir, DTCG_DIR))) ajv.addSchema(readSchema(path));
+    const fn = ajv.getSchema(TOKEN_SCHEMA_ID);
+    if (fn === undefined) throw new Error(`schema for DTCG token not found in ${dir}`);
+    tokenValidator = fn;
+  }
+  if (tokenValidator(token)) return [];
+  return cleanErrors(tokenValidator.errors ?? [], token);
+}
+
 const WRAPPERS = new Set(['allOf', 'anyOf', 'oneOf']);
 
 function escapePointerToken(s: string): string {
