@@ -1,4 +1,4 @@
-import { lstatSync, readFileSync, readdirSync, type Dirent } from 'node:fs';
+import { lstatSync, readFileSync, readdirSync, statSync, type Dirent } from 'node:fs';
 import { join, resolve } from 'node:path';
 import type { Diagnostic } from './diagnostics.js';
 import type { FileKind } from './schemas.js';
@@ -44,7 +44,8 @@ export function loadDesign(dir: string): { source: DesignSource; diagnostics: Di
   const root = resolve(dir);
   let st;
   try {
-    st = lstatSync(root);
+    // The root argument may be a symlink to the design directory; entries inside are still lstat'ed.
+    st = statSync(root);
   } catch {
     throw new DesignDirError(`design directory not found: ${dir}`);
   }
@@ -58,8 +59,15 @@ export function loadDesign(dir: string): { source: DesignSource; diagnostics: Di
 
   function readJson(kind: FileKind, rel: string): void {
     const abs = join(root, rel);
+    let text: string;
     try {
-      const text = readFileSync(abs, 'utf8').replace(/^﻿/, '');
+      text = readFileSync(abs, 'utf8').replace(/^﻿/, '');
+    } catch (e) {
+      const code = (e as NodeJS.ErrnoException).code;
+      structure(rel, `cannot read file: ${code ?? (e instanceof Error ? e.message : String(e))}`);
+      return;
+    }
+    try {
       files.push({ kind, file: rel, data: JSON.parse(text) });
     } catch (e) {
       diagnostics.push({

@@ -1,4 +1,5 @@
-import { mkdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { chmodSync, mkdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { dirname } from 'node:path';
 import { join } from 'node:path';
 import { expect, test } from 'vitest';
 import { DesignDirError, loadDesign } from '../src/load.js';
@@ -114,4 +115,27 @@ test('artifact.json ignored', () => {
 test('missing dir throws DesignDirError', () => {
   expect(() => loadDesign(fixturePath('does-not-exist'))).toThrow(DesignDirError);
   expect(() => loadDesign(join(fixturePath('valid'), 'document.json'))).toThrow(DesignDirError);
+});
+
+test('symlinked design dir argument is followed', () => {
+  const dir = copyFixture('valid', 'root-symlink/design');
+  const link = join(dirname(dir), 'link');
+  rmSync(link, { force: true });
+  symlinkSync(dir, link, 'dir');
+  const { source, diagnostics } = loadDesign(link);
+  expect(diagnostics).toEqual([]);
+  expect(source.files).toHaveLength(5);
+  expect(source.assets.map((a) => a.path)).toEqual(['img/dot.png']);
+});
+
+test.skipIf(process.getuid?.() === 0)('unreadable file is a structure error, not invalid JSON', () => {
+  const dir = copyFixture('valid', 'unreadable');
+  const p = join(dir, 'screens', 'home.json');
+  chmodSync(p, 0o000);
+  try {
+    const { diagnostics } = loadDesign(dir);
+    expect(diagnostics).toEqual([structure('screens/home.json', 'cannot read file: EACCES')]);
+  } finally {
+    chmodSync(p, 0o644);
+  }
 });
