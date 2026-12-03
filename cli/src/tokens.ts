@@ -295,30 +295,30 @@ function expandResolver(
 }
 
 /**
- * Runs `check` per combination and reports each `(file, pointer, message)` once. The message gets
- * ` (<label>)` of the first failing combination unless it failed in every combination whose files
- * include its file.
+ * Runs `check` per combination and reports each `(rule, file, pointer)` site once, with the message
+ * of its first failing combination and ` (<label>)` of that combination. The label is left out only
+ * when the site failed with that same message in every combination whose files include its file.
  */
 export function byCombination(
   combinations: Combination[],
   check: (c: Combination) => TokenProblem[],
 ): TokenProblem[] {
-  const found = new Map<string, { problem: TokenProblem; failed: Set<Combination> }>();
+  const found = new Map<string, { problem: TokenProblem; messages: Map<Combination, string> }>();
   for (const c of combinations) {
     for (const p of check(c)) {
-      const key = `${p.file}\0${p.pointer}\0${p.message}`;
-      const entry = found.get(key) ?? { problem: p, failed: new Set() };
-      entry.failed.add(c);
+      const key = `${p.rule}\0${p.file}\0${p.pointer}`;
+      const entry = found.get(key) ?? { problem: p, messages: new Map() };
+      if (!entry.messages.has(c)) entry.messages.set(c, p.message);
       found.set(key, entry);
     }
   }
-  return [...found.values()].map(({ problem, failed }) => {
+  return [...found.values()].map(({ problem, messages }) => {
     // A file no combination lists (a screen or component with a binding) is checked in all of them.
     const listing = combinations.filter((c) => c.files.includes(problem.file));
     const checked = listing.length > 0 ? listing : combinations;
-    if (checked.every((c) => failed.has(c))) return problem;
-    const first = checked.find((c) => failed.has(c))!;
-    return { ...problem, message: `${problem.message} (${first.label})` };
+    if (checked.every((c) => messages.get(c) === problem.message)) return problem;
+    const first = checked.find((c) => messages.has(c))!;
+    return { ...problem, message: `${messages.get(first)!} (${first.label})` };
   });
 }
 

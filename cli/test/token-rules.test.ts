@@ -445,6 +445,44 @@ describe('token-binding', () => {
     for (const x of out) expect(x.message).toMatch(/^token not found: \{[^}]+\}$/);
   });
 
+  test('P2: a site failing with a different message per combination is reported once', () => {
+    let dir = variant('bind-p2', LIGHT, (d) => {
+      d.color.brand = { $type: 'number', $value: 1 };
+    });
+    dir = variant2(dir, DARK, (d) => {
+      d.color.brand = { $type: 'dimension', $value: { value: 1, unit: 'px' } };
+    });
+    const brand = '{color.brand}';
+    expect(bind(dir)).toEqual([
+      {
+        file: HOME,
+        pointer: '/children/0/fills/0/gradientStops/0/boundVariables/color',
+        message: `${brand} has $type number; color needs color (theme=light)`,
+      },
+      {
+        file: HOME,
+        pointer: '/children/1/styleOverrideTable/1/fills/0/boundVariables/color',
+        message: `${brand} has $type number; color needs color (theme=light)`,
+      },
+    ]);
+    expect(
+      validateDesign(dir)
+        .diagnostics.filter((x) => x.rule === 'token-alias')
+        .map(({ file, pointer, message }) => ({ file, pointer, message })),
+    ).toEqual([
+      { file: BASE, pointer: '/color/surface/$value', message: `${brand} has $type number, expected color (theme=light)` },
+    ]);
+  });
+
+  test('P4: missing in one combination and the wrong type in another is one diagnostic', () => {
+    const dir = variant2(withBindings('bind-p4', { itemSpacing: '{space.x}' }), DARK, (d) => {
+      d.space = { $type: 'color', x: { $value: srgb } };
+    });
+    expect(bind(dir)).toEqual([
+      { file: HOME, pointer: P + 'itemSpacing', message: 'token not found: {space.x} (theme=light)' },
+    ]);
+  });
+
   test('blocked by token-unsupported', () => {
     const dir = variant2(withBindings('bind-blocked', { itemSpacing: '{space.nope}' }), RES, (d) => {
       d.sets.base.sources.push({ extra: { $type: 'number', $value: 1 } });
